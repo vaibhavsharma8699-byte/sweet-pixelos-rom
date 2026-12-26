@@ -1,0 +1,24 @@
+From ffd2c27b8586490ba3e6ead922984f5f6309646f Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 18:29:22 +0530
+Subject: [PATCH 8/9] Fix Bug 2: S23-style motion tokens, uclamp powerhint, and
+ static OneSpot scrim
+
+Change-Id: I79bca18d98e365ee6523402d27afcd91fad5c17b
+---
+ vendor.prop | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/vendor.prop b/vendor.prop
+index fb3e967..92e04fc 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -156,7 +156,7 @@ ro.surface_flinger.has_HDR_display=true
+ ro.surface_flinger.max_frame_buffer_acquired_buffers=3
+ ro.surface_flinger.max_virtual_display_dimension=4096
+ ro.surface_flinger.protected_contents=true
+-ro.surface_flinger.supports_background_blur=1
++ro.surface_flinger.supports_background_blur=0
+ ro.surface_flinger.use_color_management=true
+ ro.surface_flinger.wcg_composition_dataspace=143261696
+ vendor.display.comp_mask=0

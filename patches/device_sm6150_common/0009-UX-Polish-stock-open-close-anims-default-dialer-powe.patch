@@ -1,0 +1,117 @@
+From 03250683edf749b2d3ee691a1eb98f6cd3e0b78d Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 21:59:51 +0530
+Subject: [PATCH 9/9] UX Polish: stock open/close anims, default
+ dialer/power-OneSpot, opaque drawer & proximity fixes
+
+Change-Id: Ie31c5e4d41d81b52f3f7af1f044be05baaae526f
+---
+ parts/AndroidManifest.xml                     |  2 +
+ .../settings/BootCompletedReceiver.java       | 18 +++++----
+ .../thermal/PerformanceTierManager.java       | 37 +++++++++++++++++++
+ 3 files changed, 49 insertions(+), 8 deletions(-)
+
+diff --git a/parts/AndroidManifest.xml b/parts/AndroidManifest.xml
+index 1eff547..e125e5e 100644
+--- a/parts/AndroidManifest.xml
++++ b/parts/AndroidManifest.xml
+@@ -20,6 +20,7 @@
+     android:sharedUserId="android.uid.system">
+ 
+     <uses-permission android:name="android.permission.DEVICE_POWER" />
++    <uses-permission android:name="android.permission.MANAGE_ROLE_HOLDERS" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.WAKE_LOCK" />
+     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+@@ -38,6 +39,7 @@
+                   android:exported="false">
+             <intent-filter android:priority="1000">
+                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
+             </intent-filter>
+         </receiver>
+ 
+diff --git a/parts/src/org/lineageos/settings/BootCompletedReceiver.java b/parts/src/org/lineageos/settings/BootCompletedReceiver.java
+index e07b4e0..ba0bf6d 100644
+--- a/parts/src/org/lineageos/settings/BootCompletedReceiver.java
++++ b/parts/src/org/lineageos/settings/BootCompletedReceiver.java
+@@ -31,14 +31,16 @@ public class BootCompletedReceiver extends BroadcastReceiver {
+ 
+     @Override
+     public void onReceive(final Context context, Intent intent) {
+-        Log.d(TAG, "Received intent: " + intent.getAction());
+-        if (!intent.getAction().equals(Intent.ACTION_LOCKED_BOOT_COMPLETED)) {
+-            return;
++        final String action = intent.getAction();
++        Log.d(TAG, "Received intent: " + action);
++        if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) {
++            Log.i(TAG, "Locked boot completed, starting services");
++            DozeUtils.onBootCompleted(context);
++            PerformanceTierManager.ensureDefaultTierSeeded(context);
++            ThermalUtils.startService(context);
++        } else if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
++            Log.i(TAG, "Boot completed, ensuring OneSpot OS defaults");
++            PerformanceTierManager.ensureDefaultRolesAndPowerButton(context);
+         }
+-
+-        Log.i(TAG, "Boot completed, starting services");
+-        DozeUtils.onBootCompleted(context);
+-        PerformanceTierManager.ensureDefaultTierSeeded(context);
+-        ThermalUtils.startService(context);
+     }
+ }
+diff --git a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+index c62b3c4..5405b0a 100644
+--- a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
++++ b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+@@ -5,6 +5,7 @@
+ 
+ package org.lineageos.settings.thermal;
+ 
++import android.app.role.RoleManager;
+ import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.Intent;
+@@ -122,6 +123,42 @@ public final class PerformanceTierManager {
+         }
+     }
+ 
++    public static void ensureDefaultRolesAndPowerButton(Context context) {
++        ContentResolver cr = context.getContentResolver();
++        if (Settings.Global.getInt(cr, "onespot_defaults_v2_applied", 0) == 1) {
++            return;
++        }
++        try {
++            // 1. Bind Long-Press Power Button to OneSpot Assistant (replacing Gemini)
++            Settings.Global.putInt(cr, Settings.Global.POWER_BUTTON_LONG_PRESS, 5);
++            Settings.Secure.putString(cr, Settings.Secure.ASSISTANT,
++                    "com.onespot.launcher/com.onespot.launcher.SpotlightActivity");
++            // 2. Disable swipe-down OneSpot by default
++            Settings.Secure.putInt(cr, "onespot_swipe_down_enabled", 0);
++
++            // 3. Assign Default Dialer and Assistant roles cleanly for both clean and dirty flash
++            RoleManager rm = context.getSystemService(RoleManager.class);
++            if (rm != null) {
++                UserHandle user = UserHandle.of(UserHandle.myUserId());
++                if (rm.isRoleAvailable(RoleManager.ROLE_DIALER)) {
++                    rm.addRoleHolderAsUser(RoleManager.ROLE_DIALER, "com.onespot.dialer",
++                            RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, user,
++                            context.getMainExecutor(), success ->
++                                    Log.i(TAG, "ROLE_DIALER -> com.onespot.dialer: " + success));
++                }
++                if (rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
++                    rm.addRoleHolderAsUser(RoleManager.ROLE_ASSISTANT, "com.onespot.launcher",
++                            RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, user,
++                            context.getMainExecutor(), success ->
++                                    Log.i(TAG, "ROLE_ASSISTANT -> com.onespot.launcher: " + success));
++                }
++            }
++            Settings.Global.putInt(cr, "onespot_defaults_v2_applied", 1);
++        } catch (Throwable t) {
++            Log.w(TAG, "Failed applying default roles/power button", t);
++        }
++    }
++
+     public static boolean isSkiaGlFallbackPackage(Context context, String packageName) {
+         if (packageName == null || packageName.isEmpty()) return false;
+         String raw = Settings.Global.getString(context.getContentResolver(), GLOBAL_SKIAGL_PACKAGES);

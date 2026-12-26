@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="com.sweet.dotdialer">
+        <permission name="android.permission.CALL_PRIVILEGED" />
+    </privapp-permissions>
+</permissions>

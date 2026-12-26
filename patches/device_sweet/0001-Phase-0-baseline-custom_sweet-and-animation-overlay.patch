@@ -1,0 +1,277 @@
+From 854985392a4f84b52968db3f3d6c3d3e636ce382 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 17:06:20 +0530
+Subject: [PATCH 01/13] Phase 0: baseline custom_sweet and animation overlay
+
+Change-Id: Ib7618436af0c2b74690c0fc8adf0d6a12e33593d
+---
+ custom_sweet.mk                               |  2 ++
+ .../res/res/anim/activity_close_enter.xml     | 32 ++++++++++++++++++
+ .../core/res/res/anim/activity_close_exit.xml | 33 +++++++++++++++++++
+ .../core/res/res/anim/activity_open_enter.xml | 33 +++++++++++++++++++
+ .../core/res/res/anim/activity_open_exit.xml  | 32 ++++++++++++++++++
+ .../core/res/res/anim/task_close_exit.xml     | 25 ++++++++++++++
+ .../core/res/res/anim/task_open_enter.xml     | 24 ++++++++++++++
+ .../interpolator/fast_out_extra_slow_in.xml   |  4 +++
+ .../core/res/res/values/config_custom_rom.xml | 10 ++++++
+ 9 files changed, 195 insertions(+)
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/activity_close_enter.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/activity_close_exit.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/activity_open_enter.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/activity_open_exit.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/task_close_exit.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/anim/task_open_enter.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/interpolator/fast_out_extra_slow_in.xml
+ create mode 100755 overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+
+diff --git a/custom_sweet.mk b/custom_sweet.mk
+index e328116..6aca6a6 100644
+--- a/custom_sweet.mk
++++ b/custom_sweet.mk
+@@ -28,3 +28,5 @@ PRODUCT_GMS_CLIENTID_BASE := android-xiaomi
+ PRODUCT_BUILD_PROP_OVERRIDES += \
+     BuildDesc="sweet_global-user 13 TKQ1.221013.002 V14.0.9.0.TKFMIXM release-keys" \
+     BuildFingerprint=Redmi/sweet_global/sweet:13/TKQ1.221013.002/V14.0.9.0.TKFMIXM:user/release-keys
++
++$(call inherit-product-if-exists, vendor/sweet-custom/sweet_custom_addon.mk)
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/activity_close_enter.xml b/overlay-custom/frameworks/base/core/res/res/anim/activity_close_enter.xml
+new file mode 100755
+index 0000000..0bcc1cf
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/activity_close_enter.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="0.88"
++        android:toAlpha="1.0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++    <translate
++        android:fromXDelta="-24dp"
++        android:toXDelta="0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++    <scale
++        android:fromXScale="0.95"
++        android:toXScale="1.0"
++        android:fromYScale="0.95"
++        android:toYScale="1.0"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/activity_close_exit.xml b/overlay-custom/frameworks/base/core/res/res/anim/activity_close_exit.xml
+new file mode 100755
+index 0000000..bf68ecc
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/activity_close_exit.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="1.0"
++        android:toAlpha="0.0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@android:interpolator/linear"
++        android:startOffset="30"
++        android:duration="90" />
++    <translate
++        android:fromXDelta="0"
++        android:toXDelta="72dp"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++    <scale
++        android:fromXScale="1.0"
++        android:toXScale="0.96"
++        android:fromYScale="1.0"
++        android:toYScale="0.96"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/activity_open_enter.xml b/overlay-custom/frameworks/base/core/res/res/anim/activity_open_enter.xml
+new file mode 100755
+index 0000000..19067d6
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/activity_open_enter.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="0.0"
++        android:toAlpha="1.0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@android:interpolator/linear"
++        android:startOffset="30"
++        android:duration="90" />
++    <translate
++        android:fromXDelta="72dp"
++        android:toXDelta="0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="350" />
++    <scale
++        android:fromXScale="0.96"
++        android:toXScale="1.0"
++        android:fromYScale="0.96"
++        android:toYScale="1.0"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="350" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/activity_open_exit.xml b/overlay-custom/frameworks/base/core/res/res/anim/activity_open_exit.xml
+new file mode 100755
+index 0000000..3d604e0
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/activity_open_exit.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="1.0"
++        android:toAlpha="0.88"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="350" />
++    <translate
++        android:fromXDelta="0"
++        android:toXDelta="-24dp"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="350" />
++    <scale
++        android:fromXScale="1.0"
++        android:toXScale="0.95"
++        android:fromYScale="1.0"
++        android:toYScale="0.95"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="350" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/task_close_exit.xml b/overlay-custom/frameworks/base/core/res/res/anim/task_close_exit.xml
+new file mode 100755
+index 0000000..893f152
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/task_close_exit.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="1.0"
++        android:toAlpha="0.0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@android:interpolator/linear"
++        android:startOffset="140"
++        android:duration="120" />
++    <scale
++        android:fromXScale="1.0"
++        android:toXScale="0.90"
++        android:fromYScale="1.0"
++        android:toYScale="0.90"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="340" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/anim/task_open_enter.xml b/overlay-custom/frameworks/base/core/res/res/anim/task_open_enter.xml
+new file mode 100755
+index 0000000..4d0c84e
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/anim/task_open_enter.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shareInterpolator="false">
++    <alpha
++        android:fromAlpha="0.0"
++        android:toAlpha="1.0"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@android:interpolator/linear"
++        android:duration="110" />
++    <scale
++        android:fromXScale="0.90"
++        android:toXScale="1.0"
++        android:fromYScale="0.90"
++        android:toYScale="1.0"
++        android:pivotX="50%"
++        android:pivotY="50%"
++        android:fillEnabled="true"
++        android:fillBefore="true"
++        android:fillAfter="true"
++        android:interpolator="@interpolator/fast_out_extra_slow_in"
++        android:duration="360" />
++</set>
+diff --git a/overlay-custom/frameworks/base/core/res/res/interpolator/fast_out_extra_slow_in.xml b/overlay-custom/frameworks/base/core/res/res/interpolator/fast_out_extra_slow_in.xml
+new file mode 100755
+index 0000000..36e005e
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/interpolator/fast_out_extra_slow_in.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- ColorOS / iOS-inspired fluid exponential ease-out curve (snappy takeoff, zero-jank settle) -->
++<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
++    android:pathData="M 0,0 C 0.16,1.0 0.24,1.0 1.0,1.0" />
+diff --git a/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+new file mode 100755
+index 0000000..44389f7
+--- /dev/null
++++ b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Default Dialer and Messaging roles -->
++    <string name="config_defaultDialer" translatable="false">com.sweet.dotdialer</string>
++    <string name="config_defaultSms" translatable="false">com.sweet.dotmessages</string>
++
++    <!-- Snappy ColorOS-inspired transition timings -->
++    <integer name="config_shortAnimTime">180</integer>
++    <integer name="config_mediumAnimTime">320</integer>
++</resources>

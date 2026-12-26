@@ -1,0 +1,88 @@
+From b38696093fd3ea648668ecb8fcdb28d5d99e3c3f Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 18:29:24 +0530
+Subject: [PATCH 3/5] Fix Bug 2: S23-style motion tokens, uclamp powerhint, and
+ static OneSpot scrim
+
+Change-Id: Icf5144bc0fec7964837d4a947b71b9c339013fe3
+---
+ .../animation/DialogTransitionAnimator.kt     | 24 +++++++++----------
+ .../systemui/animation/TransitionAnimator.kt  | 12 +++++-----
+ .../ui/viewmodel/BounceableTileViewModel.kt   |  2 +-
+ 3 files changed, 19 insertions(+), 19 deletions(-)
+
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+index 8894618a2..7a6ecf1df 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+@@ -83,22 +83,22 @@ constructor(
+ 
+         val LAUNCH_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 700f,
+-                centerXDampingRatio = 0.68f,
+-                centerYStiffness = 700f,
+-                centerYDampingRatio = 0.65f,
+-                scaleStiffness = 700f,
+-                scaleDampingRatio = 0.68f,
++                centerXStiffness = 280f,
++                centerXDampingRatio = 0.88f,
++                centerYStiffness = 280f,
++                centerYDampingRatio = 0.88f,
++                scaleStiffness = 280f,
++                scaleDampingRatio = 0.88f,
+             )
+ 
+         val COLLAPSE_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 380f,
+-                centerXDampingRatio = 0.68f,
+-                centerYStiffness = 380f,
+-                centerYDampingRatio = 0.65f,
+-                scaleStiffness = 380f,
+-                scaleDampingRatio = 0.68f,
++                centerXStiffness = 260f,
++                centerXDampingRatio = 0.90f,
++                centerYStiffness = 260f,
++                centerYDampingRatio = 0.90f,
++                scaleStiffness = 260f,
++                scaleDampingRatio = 0.90f,
+             )
+ 
+         // We use the same interpolator for X and Y axis to make sure the dialog does not move out
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+index f61b081a7..6249956e3 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+@@ -68,12 +68,12 @@ class TransitionAnimator(
+         /** Default parameters for the multi-spring animator. */
+         private val DEFAULT_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 380f,
+-                centerXDampingRatio = 0.68f,
+-                centerYStiffness = 380f,
+-                centerYDampingRatio = 0.65f,
+-                scaleStiffness = 380f,
+-                scaleDampingRatio = 0.68f,
++                centerXStiffness = 280f,
++                centerXDampingRatio = 0.88f,
++                centerYStiffness = 280f,
++                centerYDampingRatio = 0.88f,
++                scaleStiffness = 280f,
++                scaleDampingRatio = 0.88f,
+             )
+ 
+         /** The interpolators when animating a View into an app using a spring animator. */
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+index a1f869311..593b25c49 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+@@ -64,7 +64,7 @@ class BounceableTileViewModel(
+         )
+         animateTo(
+             valueAtRest,
+-            animationSpec = spring(dampingRatio = 0.62f, stiffness = 550f),
++            animationSpec = spring(dampingRatio = 0.88f, stiffness = 280f),
+         )
+     }
+ 

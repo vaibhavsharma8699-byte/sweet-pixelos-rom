@@ -1,0 +1,66 @@
+From 10c28c2260084ee9009ffce719e16d93a838e8a6 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 22:50:57 +0530
+Subject: [PATCH 05/13] Phase 6 complete
+
+Change-Id: Ic4b4dcc29985ba6598587066e456f4c64e9f4ada
+---
+ BoardConfig.mk                                            | 1 +
+ .../base/core/res/res/values/config_custom_rom.xml        | 3 +++
+ properties/vendor.prop                                    | 3 +++
+ system.prop                                               | 8 ++++++++
+ 4 files changed, 15 insertions(+)
+ create mode 100644 system.prop
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 96ce9a3..3ebc413 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -33,6 +33,7 @@ BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 9122611200 # (BOARD_SUPER_PARTITION_SIZE -
+ 
+ # Properties
+ TARGET_ODM_PROP += $(DEVICE_PATH)/properties/odm.prop
++TARGET_SYSTEM_PROP += $(DEVICE_PATH)/system.prop
+ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
+ 
+ # Screen density
+diff --git a/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+index a48f0ce..e0d9b2d 100755
+--- a/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
++++ b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+@@ -7,4 +7,7 @@
+     <!-- Snappy ColorOS-inspired transition timings -->
+     <integer name="config_shortAnimTime">180</integer>
+     <integer name="config_mediumAnimTime">320</integer>
++
++    <!-- Flagship Pixel Adaptive AMOLED default color mode (3 = Automatic/Adaptive) -->
++    <integer name="config_defaultDisplayDefaultColorMode">3</integer>
+ </resources>
+diff --git a/properties/vendor.prop b/properties/vendor.prop
+index 3c45473..1884a62 100644
+--- a/properties/vendor.prop
++++ b/properties/vendor.prop
+@@ -15,6 +15,9 @@ ro.surface_flinger.set_touch_timer_ms=4000
+ ro.surface_flinger.set_display_power_timer_ms=1000
+ ro.surface_flinger.use_content_detection_for_refresh_rate=true
+ vendor.display.override_doze_mode=1
++# Flagship Pixel Adaptive AMOLED Color Profile (s=1.08 luma-preserving Rec.709)
++vendor.display.dataspace_saturation_matrix=1.062992,-0.057216,-0.005776,-0.017008,1.022784,-0.005776,-0.017008,-0.057216,1.074224
++persist.sys.sf.color_saturation=1.08
+ 
+ # Fingerprint
+ persist.vendor.fingerprint.type=side
+diff --git a/system.prop b/system.prop
+new file mode 100644
+index 0000000..9918d6c
+--- /dev/null
++++ b/system.prop
+@@ -0,0 +1,8 @@
++# Hybrid Vulkan (SkiaVK) UI + Threaded SkiaGL SurfaceFlinger
++ro.hwui.use_vulkan=true
++debug.hwui.renderer=skiavk
++debug.renderengine.backend=skiaglthreaded
++ro.surface_flinger.prime_shader_cache.ultrahdr=1
++
++# Camera aux exposure for MIUI Camera + Aperture + GCam
++vendor.camera.aux.packagelist=com.android.camera,org.lineageos.aperture,org.lineageos.aperture.dev,com.google.android.GoogleCamera,org.codeaurora.snapcam,com.android.MGC

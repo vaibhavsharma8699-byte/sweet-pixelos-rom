@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+android_app_import {
+    name: "DotDialer",
+    apk: "prebuilt/DotDialer.apk",
+    certificate: "platform",
+    privileged: true,
+    product_specific: true,
+    overrides: [
+        "Dialer",
+        "GoogleDialer",
+    ],
+    dex_preopt: {
+        enabled: true,
+    },
+    required: [
+        "privapp-permissions-com.sweet.dotdialer.xml",
+        "default-permissions-com.sweet.dotdialer.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-com.sweet.dotdialer.xml",
+    src: "privapp-permissions-com.sweet.dotdialer.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.sweet.dotdialer.xml",
+    src: "default-permissions-com.sweet.dotdialer.xml",
+    sub_dir: "default-permissions",
+    product_specific: true,
+}

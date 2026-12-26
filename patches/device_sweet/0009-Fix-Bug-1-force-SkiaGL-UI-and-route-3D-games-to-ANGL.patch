@@ -1,0 +1,39 @@
+From 4d84f9b622629a5848fc499eadd714639f5ac7d2 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 17:56:26 +0530
+Subject: [PATCH 09/13] Fix Bug 1: force SkiaGL UI and route 3D games to ANGLE
+ cleanly
+
+Change-Id: Ic0c7e65e36b60adb22535452f9625bdf851f1144
+---
+ overlay/frameworks/base/core/res/res/values/config.xml | 8 ++++++++
+ system.prop                                            | 4 +++-
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/overlay/frameworks/base/core/res/res/values/config.xml b/overlay/frameworks/base/core/res/res/values/config.xml
+index 4b35b1c..6a3f90f 100644
+--- a/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -385,4 +385,12 @@
+         <item>10</item>
+         <item>10</item>
+     </integer-array>
++
++    <!-- Route heavy 3D games cleanly through ANGLE without penalizing UI SkiaGL -->
++    <string-array name="config_angleAllowList" translatable="false">
++        <item>com.miHoYo.GenshinImpact</item>
++        <item>com.activision.callofduty.shooter</item>
++        <item>com.epicgames.fortnite</item>
++        <item>com.pubg.imobile</item>
++    </string-array>
+ </resources>
+diff --git a/system.prop b/system.prop
+index 5411103..afed267 100644
+--- a/system.prop
++++ b/system.prop
+@@ -1,2 +1,4 @@
+-# Keep stock SkiaGL default during initial boot bring-up (SkiaVK can be tested live via adb)
++# HWUI Graphics Pipeline Configuration (Adreno 618 Optimization)
+ debug.hwui.renderer=skiagl
++ro.hwui.use_vulkan=false
++debug.renderengine.backend=skiagl

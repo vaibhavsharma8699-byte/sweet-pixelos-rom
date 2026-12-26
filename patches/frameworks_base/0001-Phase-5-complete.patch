@@ -1,0 +1,289 @@
+From b87eeb603bd7d9cb642af92b2a03a2a192cf51d1 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 20:57:35 +0530
+Subject: [PATCH 1/5] Phase 5 complete
+
+Change-Id: I370ce6e6e79cd6b326cee79b9edd2a2e6dedd98e
+---
+ .../shell/back/CrossActivityBackAnimation.kt  |  2 +-
+ .../wm/shell/back/CrossTaskBackAnimation.java |  2 +-
+ .../animation/DialogTransitionAnimator.kt     | 12 +++---
+ .../systemui/animation/TransitionAnimator.kt  | 12 +++---
+ .../ui/viewmodel/BounceableTileViewModel.kt   | 19 +++++-----
+ .../android/systemui/statusbar/BlurUtils.kt   | 21 ++++++++++-
+ .../ui/binder/VolumeDialogViewBinder.kt       |  2 +-
+ .../health/ChargingControlController.java     | 37 +++++++++++++++++--
+ 8 files changed, 78 insertions(+), 29 deletions(-)
+
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
+index c7827b80b..6423dfe8c 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossActivityBackAnimation.kt
+@@ -128,7 +128,7 @@ abstract class CrossActivityBackAnimation(
+     private val postCommitFlingSpring =
+         SpringForce(SPRING_SCALE)
+             .setStiffness(SpringForce.STIFFNESS_LOW)
+-            .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY)
++            .setDampingRatio(0.65f)
+     private var swipeEdge = EDGE_LEFT
+     protected var gestureProgress = 0f
+     private val velocityTracker = ProgressVelocityTracker()
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossTaskBackAnimation.java b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossTaskBackAnimation.java
+index 35e63c942..83c859556 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossTaskBackAnimation.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/back/CrossTaskBackAnimation.java
+@@ -130,7 +130,7 @@ public class CrossTaskBackAnimation extends ShellBackAnimation {
+     private final FloatValueHolder mPostCommitFlingScale = new FloatValueHolder(SPRING_SCALE);
+     private final SpringForce mPostCommitFlingSpring = new SpringForce(SPRING_SCALE)
+             .setStiffness(FLING_SPRING_STIFFNESS)
+-            .setDampingRatio(1f);
++            .setDampingRatio(0.68f);
+     private final ProgressVelocityTracker mVelocityTracker = new ProgressVelocityTracker();
+     private float mGestureProgress = 0f;
+ 
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+index 5ccd90d51..8894618a2 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+@@ -84,21 +84,21 @@ constructor(
+         val LAUNCH_SPRING_PARAMS =
+             SpringParams(
+                 centerXStiffness = 700f,
+-                centerXDampingRatio = 1.1f,
++                centerXDampingRatio = 0.68f,
+                 centerYStiffness = 700f,
+-                centerYDampingRatio = 1.1f,
++                centerYDampingRatio = 0.65f,
+                 scaleStiffness = 700f,
+-                scaleDampingRatio = 1.3f,
++                scaleDampingRatio = 0.68f,
+             )
+ 
+         val COLLAPSE_SPRING_PARAMS =
+             SpringParams(
+                 centerXStiffness = 380f,
+-                centerXDampingRatio = 0.9f,
++                centerXDampingRatio = 0.68f,
+                 centerYStiffness = 380f,
+-                centerYDampingRatio = 0.87f,
++                centerYDampingRatio = 0.65f,
+                 scaleStiffness = 380f,
+-                scaleDampingRatio = 0.9f,
++                scaleDampingRatio = 0.68f,
+             )
+ 
+         // We use the same interpolator for X and Y axis to make sure the dialog does not move out
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+index b373bf946..f61b081a7 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+@@ -68,12 +68,12 @@ class TransitionAnimator(
+         /** Default parameters for the multi-spring animator. */
+         private val DEFAULT_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 340f,
+-                centerXDampingRatio = 1.1f,
+-                centerYStiffness = 340f,
+-                centerYDampingRatio = 0.9f,
+-                scaleStiffness = 340f,
+-                scaleDampingRatio = 1f,
++                centerXStiffness = 380f,
++                centerXDampingRatio = 0.68f,
++                centerYStiffness = 380f,
++                centerYDampingRatio = 0.65f,
++                scaleStiffness = 380f,
++                scaleDampingRatio = 0.68f,
+             )
+ 
+         /** The interpolators when animating a View into an app using a spring animator. */
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+index 8c518cf72..a1f869311 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+@@ -19,7 +19,8 @@ package com.android.systemui.qs.panels.ui.viewmodel
+ import androidx.compose.animation.core.Animatable
+ import androidx.compose.animation.core.AnimationVector
+ import androidx.compose.animation.core.CubicBezierEasing
+-import androidx.compose.animation.core.keyframes
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
+ import androidx.compose.ui.unit.dp
+ import com.android.compose.animation.Bounceable
+ import com.android.compose.animation.BounceableImpl
+@@ -52,29 +53,27 @@ class BounceableTileViewModel(
+         animatableTextBounceScale.animateBounce(SCALE_BOUNCE_AT_REST, TEXT_BOUNCE_SCALE)
+     }
+ 
+-    /** Animates from [valueAtRest] to [targetValue] and back to [valueAtRest]. */
++    /** Animates from [valueAtRest] to [targetValue] and springs back to [valueAtRest]. */
+     private suspend fun <T, V : AnimationVector> Animatable<T, V>.animateBounce(
+         valueAtRest: T,
+         targetValue: T,
+     ) {
++        animateTo(
++            targetValue,
++            animationSpec = tween(durationMillis = BOUNCE_OUT_MILLIS, easing = BounceStartEasing),
++        )
+         animateTo(
+             valueAtRest,
+-            animationSpec =
+-                keyframes {
+-                    durationMillis = BOUNCE_DURATION_MILLIS
+-                    targetValue at BOUNCE_DURATION_MILLIS / 2 using BounceStartEasing
+-                    valueAtRest at BOUNCE_DURATION_MILLIS using BounceEndEasing
+-                },
++            animationSpec = spring(dampingRatio = 0.62f, stiffness = 550f),
+         )
+     }
+ 
+     private companion object {
+         val BounceSize = 8.dp
+         val BounceStartEasing = CubicBezierEasing(.05f, 0f, 0f, 1f)
+-        val BounceEndEasing = CubicBezierEasing(1f, 0f, .95f, 1f)
+         const val ICON_BOUNCE_SCALE = 1.1f
+         const val TEXT_BOUNCE_SCALE = 1.06f
+         const val SCALE_BOUNCE_AT_REST = 1f
+-        const val BOUNCE_DURATION_MILLIS = 167 * 2
++        const val BOUNCE_OUT_MILLIS = 110
+     }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
+index 50356e510..f73aac8c2 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/BlurUtils.kt
+@@ -62,6 +62,9 @@ constructor(
+         }
+ 
+     private var lastAppliedBlur = 0
++    private var lastAppliedScale = 1.0f
++    private var lastAppliedOpaque = false
++    private var hasAppliedBlurState = false
+     private var lastTargetViewRootImpl: ViewRootImpl? = null
+     private var _transactionApplier = SyncRtSurfaceTransactionApplier(null)
+     @VisibleForTesting
+@@ -141,10 +144,22 @@ constructor(
+         if (viewRootImpl == null || !viewRootImpl.surfaceControl.isValid) {
+             return
+         }
++        val willBlur = shouldBlur(radius)
++        val effectiveRadius = if (willBlur) radius else lastAppliedBlur
++        val effectiveScale = if (willBlur) scale else lastAppliedScale
++        if (
++            hasAppliedBlurState &&
++                lastTargetViewRootImpl == viewRootImpl &&
++                effectiveRadius == lastAppliedBlur &&
++                effectiveScale == lastAppliedScale &&
++                opaque == lastAppliedOpaque
++        ) {
++            return
++        }
+         updateTransactionApplier(viewRootImpl)
+         val builder =
+             SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
+-        if (shouldBlur(radius)) {
++        if (willBlur) {
+             builder.withBackgroundBlurRadius(radius)
+             builder.withBackgroundBlurScale(scale)
+             if (lastAppliedBlur == 0 && radius != 0) {
+@@ -164,7 +179,10 @@ constructor(
+                 earlyWakeupEndNextFrame(builder, APPLY_BLUR_TRACE_NAME)
+             }
+             lastAppliedBlur = radius
++            lastAppliedScale = scale
+         }
++        lastAppliedOpaque = opaque
++        hasAppliedBlurState = true
+         builder.withOpaque(opaque)
+         transactionApplier.scheduleApply(builder.build())
+     }
+@@ -173,6 +191,7 @@ constructor(
+         if (lastTargetViewRootImpl == viewRootImpl) return
+         _transactionApplier = SyncRtSurfaceTransactionApplier(viewRootImpl.view)
+         lastTargetViewRootImpl = viewRootImpl
++        hasAppliedBlurState = false
+     }
+ 
+     private fun v(verboseLog: String) {
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/ui/binder/VolumeDialogViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/ui/binder/VolumeDialogViewBinder.kt
+index afc71ab22..5df25cec2 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/ui/binder/VolumeDialogViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/ui/binder/VolumeDialogViewBinder.kt
+@@ -60,7 +60,7 @@ import kotlinx.coroutines.flow.onEach
+ import kotlinx.coroutines.flow.scan
+ 
+ private const val SPRING_STIFFNESS = 700f
+-private const val SPRING_DAMPING_RATIO = 0.9f
++private const val SPRING_DAMPING_RATIO = 0.65f
+ 
+ private const val FRACTION_HIDE = 0f
+ private const val FRACTION_SHOW = 1f
+diff --git a/services/core/java/com/android/server/lineage/health/ChargingControlController.java b/services/core/java/com/android/server/lineage/health/ChargingControlController.java
+index bb198beab..b381977ce 100644
+--- a/services/core/java/com/android/server/lineage/health/ChargingControlController.java
++++ b/services/core/java/com/android/server/lineage/health/ChargingControlController.java
+@@ -65,6 +65,9 @@ public class ChargingControlController extends LineageHealthFeature {
+             Settings.System.CHARGING_CONTROL_START_TIME);
+     private final Uri TARGET_TIME_URI = Settings.System.getUriFor(
+             Settings.System.CHARGING_CONTROL_TARGET_TIME);
++    private static final String SECURE_BYPASS_CHARGING = "onespot_bypass_charging";
++    private final Uri BYPASS_CHARGING_URI = Settings.Secure.getUriFor(SECURE_BYPASS_CHARGING);
++    private boolean mBypassActive = false;
+ 
+     // Internal state
+     private float mBatteryPct;
+@@ -273,7 +276,8 @@ public class ChargingControlController extends LineageHealthFeature {
+         }
+ 
+         // Register setting observer
+-        registerSettings(MODE_URI, LIMIT_URI, ENABLED_URI, START_TIME_URI, TARGET_TIME_URI);
++        registerSettings(MODE_URI, LIMIT_URI, ENABLED_URI, START_TIME_URI, TARGET_TIME_URI,
++                BYPASS_CHARGING_URI);
+ 
+         handleSettingChange();
+     }
+@@ -404,7 +408,33 @@ public class ChargingControlController extends LineageHealthFeature {
+         return new ChargeTime(startTime, targetTime);
+     }
+ 
++    private boolean isBypassChargingEnabled() {
++        return Settings.Secure.getInt(mContentResolver, SECURE_BYPASS_CHARGING, 0) != 0;
++    }
++
+     protected void updateChargeControl() {
++        boolean wantBypass = isBypassChargingEnabled() && mIsPowerConnected && mBatteryPct > 10f;
++        if (wantBypass) {
++            if (!mBypassActive) {
++                try {
++                    mChargingControl.setChargingEnabled(false);
++                    mBypassActive = true;
++                    Log.i(TAG, "Bypass charging enabled (charging disabled while plugged in)");
++                } catch (RemoteException e) {
++                    Log.e(TAG, "Failed to enable bypass charging", e);
++                }
++            }
++            return;
++        } else if (mBypassActive) {
++            try {
++                mChargingControl.setChargingEnabled(true);
++                Log.i(TAG, "Bypass charging disabled (restored charging)");
++            } catch (RemoteException e) {
++                Log.e(TAG, "Failed to disable bypass charging", e);
++            }
++            mBypassActive = false;
++        }
++
+         if (!isEnabled() || mIsControlCancelledOnce || !mIsPowerConnected) {
+             mCurrentProvider.disable();
+             mChargingNotification.cancel();
+@@ -468,8 +498,9 @@ public class ChargingControlController extends LineageHealthFeature {
+     private void handleSettingChange() {
+         int mode = getMode();
+ 
+-        if (mIsEnabled != isEnabled()) {
+-            mIsEnabled = isEnabled();
++        boolean needBatteryMonitoring = isEnabled() || isBypassChargingEnabled();
++        if (mIsEnabled != needBatteryMonitoring) {
++            mIsEnabled = needBatteryMonitoring;
+             if (mIsEnabled) {
+                 if (mBattReceiver == null) {
+                     mBattReceiver = new LineageHealthBatteryBroadcastReceiver();

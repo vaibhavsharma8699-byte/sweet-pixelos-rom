@@ -1,0 +1,209 @@
+From 50d0283c8bd2722a2d92cbe42336677e853f11b0 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 20:57:34 +0530
+Subject: [PATCH 04/13] Phase 5 complete
+
+Change-Id: I3e1e6fce157fc3a6977788d16928bc4bb9c631ed
+---
+ configs/power/powerhint.json | 167 +++++++++++++++++++++++++++++++++++
+ 1 file changed, 167 insertions(+)
+
+diff --git a/configs/power/powerhint.json b/configs/power/powerhint.json
+index c90c366..c8ef1f3 100644
+--- a/configs/power/powerhint.json
++++ b/configs/power/powerhint.json
+@@ -160,6 +160,29 @@
+         "0"
+       ],
+     },
++    {
++      "Name": "TopAppBoost",
++      "Path": "/dev/stune/top-app/schedtune.boost",
++      "Values": [
++        "40",
++        "25",
++        "15",
++        "10",
++        "0"
++      ],
++      "DefaultIndex": 3,
++      "ResetOnInit": true
++    },
++    {
++      "Name": "TopAppPreferIdle",
++      "Path": "/dev/stune/top-app/schedtune.prefer_idle",
++      "Values": [
++        "1",
++        "0"
++      ],
++      "DefaultIndex": 0,
++      "ResetOnInit": true
++    },
+     {
+       "Name": "PowerHALMainState",
+       "Path": "vendor.powerhal.state",
+@@ -210,6 +233,24 @@
+       "Duration": 0,
+       "Value": "1248000"
+     },
++    {
++      "PowerHint": "INTERACTION",
++      "Node": "CPUBigClusterMinFreq",
++      "Duration": 0,
++      "Value": "652800"
++    },
++    {
++      "PowerHint": "INTERACTION",
++      "Node": "GPUMinFreq",
++      "Duration": 0,
++      "Value": "430000000"
++    },
++    {
++      "PowerHint": "INTERACTION",
++      "Node": "TopAppBoost",
++      "Duration": 0,
++      "Value": "15"
++    },
+     {
+       "PowerHint": "INTERACTION",
+       "Node": "CPUBWHystTriggerCount",
+@@ -240,6 +281,18 @@
+       "Duration": 0,
+       "Value": "2597"
+     },
++    {
++      "PowerHint": "LAUNCH",
++      "Node": "TopAppBoost",
++      "Duration": 5000,
++      "Value": "35"
++    },
++    {
++      "PowerHint": "LAUNCH",
++      "Node": "GPUMinFreq",
++      "Duration": 5000,
++      "Value": "565000000"
++    },
+     {
+       "PowerHint": "LAUNCH",
+       "Node": "CPUBigClusterMaxFreq",
+@@ -341,6 +394,120 @@
+       "Node": "DoubleTapToWakeEnable",
+       "Duration": 0,
+       "Value": "1"
++    },
++    {
++      "PowerHint": "LOW_POWER",
++      "Node": "CPUBigClusterMaxFreq",
++      "Duration": 0,
++      "Value": "1555200"
++    },
++    {
++      "PowerHint": "LOW_POWER",
++      "Node": "CPULittleClusterMaxFreq",
++      "Duration": 0,
++      "Value": "1248000"
++    },
++    {
++      "PowerHint": "LOW_POWER",
++      "Node": "GPUMaxFreq",
++      "Duration": 0,
++      "Value": "650000000"
++    },
++    {
++      "PowerHint": "LOW_POWER",
++      "Node": "TopAppBoost",
++      "Duration": 0,
++      "Value": "0"
++    },
++    {
++      "PowerHint": "LOW_POWER",
++      "Node": "TopAppPreferIdle",
++      "Duration": 0,
++      "Value": "0"
++    },
++    {
++      "PowerHint": "GAME",
++      "Node": "GPUMinFreq",
++      "Duration": 0,
++      "Value": "565000000"
++    },
++    {
++      "PowerHint": "GAME",
++      "Node": "TopAppBoost",
++      "Duration": 0,
++      "Value": "25"
++    },
++    {
++      "PowerHint": "GAME",
++      "Node": "GPUIdleTimer",
++      "Duration": 0,
++      "Value": "10000"
++    },
++    {
++      "PowerHint": "GAME",
++      "Node": "CPUBWMinFreq",
++      "Duration": 0,
++      "Value": "9155"
++    },
++    {
++      "PowerHint": "GAME",
++      "Node": "LLCCBWMinFreq",
++      "Duration": 0,
++      "Value": "2597"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "CPULittleClusterMinFreq",
++      "Duration": 0,
++      "Value": "1248000"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "CPUBigClusterMinFreq",
++      "Duration": 0,
++      "Value": "9999999"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "GPUMinFreq",
++      "Duration": 0,
++      "Value": "650000000"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "TopAppBoost",
++      "Duration": 0,
++      "Value": "40"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "GPUForceClkOn",
++      "Duration": 0,
++      "Value": "1"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "GPUForceRailOn",
++      "Duration": 0,
++      "Value": "1"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "GPUIdleTimer",
++      "Duration": 0,
++      "Value": "10000"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "CPUBWMinFreq",
++      "Duration": 0,
++      "Value": "14236"
++    },
++    {
++      "PowerHint": "FIXED_PERFORMANCE",
++      "Node": "LLCCBWMinFreq",
++      "Duration": 0,
++      "Value": "6881"
+     }
+   ]
+ }

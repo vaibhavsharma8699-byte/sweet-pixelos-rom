@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+android_app_import {
+    name: "DotMessages",
+    apk: "prebuilt/DotMessages.apk",
+    certificate: "platform",
+    privileged: true,
+    product_specific: true,
+    overrides: [
+        "messaging",
+        "PrebuiltBugle",
+    ],
+    dex_preopt: {
+        enabled: true,
+    },
+    required: [
+        "default-permissions-com.sweet.dotmessages.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.sweet.dotmessages.xml",
+    src: "default-permissions-com.sweet.dotmessages.xml",
+    sub_dir: "default-permissions",
+    product_specific: true,
+}

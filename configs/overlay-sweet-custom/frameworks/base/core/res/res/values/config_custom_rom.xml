@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default Dialer and Messaging roles -->
+    <string name="config_defaultDialer" translatable="false">com.sweet.dotdialer</string>
+    <string name="config_defaultSms" translatable="false">com.sweet.dotmessages</string>
+
+    <!-- Snappy ColorOS-inspired transition timings -->
+    <integer name="config_shortAnimTime">180</integer>
+    <integer name="config_mediumAnimTime">320</integer>
+</resources>

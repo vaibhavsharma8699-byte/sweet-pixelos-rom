@@ -1,0 +1,171 @@
+From 2b37d77d0277fd103faf98a054b54a0d96bdd7ea Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 22:50:59 +0530
+Subject: [PATCH 1/2] Phase 6 complete
+
+Change-Id: If15e6423ae5a52861434d195d1c10fa4893bc403
+---
+ res/values/strings.xml                        |  4 +
+ res/xml/app_info_settings.xml                 |  6 ++
+ .../appinfo/AppInfoDashboardFragment.java     |  8 +-
+ .../SkiaGlRendererPreferenceController.java   | 99 +++++++++++++++++++
+ 4 files changed, 116 insertions(+), 1 deletion(-)
+ create mode 100644 src/com/android/settings/applications/appinfo/SkiaGlRendererPreferenceController.java
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 3221d0e..25570fd 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -15590,4 +15590,8 @@
+     <!-- Search keywords for Human interface device access setting -->
+     <string name="keywords_access_hid">hid, human, access, device</string>
+     <!-- Access HID end -->
++
++    <!-- Per-app SkiaGL fallback renderer -->
++    <string name="use_skiagl_renderer_title">Use OpenGL Compatibility Renderer</string>
++    <string name="use_skiagl_renderer_summary">Render this app with SkiaGL instead of Vulkan and restart the app immediately</string>
+ </resources>
+diff --git a/res/xml/app_info_settings.xml b/res/xml/app_info_settings.xml
+index 78b9552..77561bc 100644
+--- a/res/xml/app_info_settings.xml
++++ b/res/xml/app_info_settings.xml
+@@ -209,6 +209,12 @@
+             settings:searchable="false"
+             settings:controller="com.android.settings.applications.appinfo.LongBackgroundTasksDetailsPreferenceController" />
+ 
++        <SwitchPreferenceCompat
++            android:key="use_skiagl_renderer"
++            android:title="@string/use_skiagl_renderer_title"
++            android:summary="@string/use_skiagl_renderer_summary"
++            settings:controller="com.android.settings.applications.appinfo.SkiaGlRendererPreferenceController" />
++
+     </PreferenceCategory>
+ 
+     <!-- App installer info -->
+diff --git a/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java b/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
+index 33f4363..6996c96 100644
+--- a/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
++++ b/src/com/android/settings/applications/appinfo/AppInfoDashboardFragment.java
+@@ -228,10 +228,16 @@ public class AppInfoDashboardFragment extends DashboardFragment
+         longBackgroundTasks.setPackageName(packageName);
+         longBackgroundTasks.setParentFragment(this);
+ 
++        final SkiaGlRendererPreferenceController skiaGlRenderer =
++                use(SkiaGlRendererPreferenceController.class);
++        skiaGlRenderer.setPackageName(packageName);
++        skiaGlRenderer.setParentFragment(this);
++
+         final AdvancedAppInfoPreferenceCategoryController advancedAppInfo =
+                 use(AdvancedAppInfoPreferenceCategoryController.class);
+         advancedAppInfo.setChildren(Arrays.asList(writeSystemSettings, drawOverlay, pip,
+-                externalSource, acrossProfiles, alarmsAndReminders, longBackgroundTasks));
++                externalSource, acrossProfiles, alarmsAndReminders, longBackgroundTasks,
++                skiaGlRenderer));
+         advancedAppInfo.setAppEntry(mAppEntry);
+ 
+         final AppLocalePreferenceController appLocale =
+diff --git a/src/com/android/settings/applications/appinfo/SkiaGlRendererPreferenceController.java b/src/com/android/settings/applications/appinfo/SkiaGlRendererPreferenceController.java
+new file mode 100644
+index 0000000..d7d4f6f
+--- /dev/null
++++ b/src/com/android/settings/applications/appinfo/SkiaGlRendererPreferenceController.java
+@@ -0,0 +1,99 @@
++/*
++ * Copyright (C) 2026 OneSpot OS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.applications.appinfo;
++
++import android.app.ActivityManager;
++import android.content.Context;
++import android.provider.Settings;
++import android.text.TextUtils;
++
++import androidx.preference.Preference;
++import androidx.preference.TwoStatePreference;
++
++import java.util.LinkedHashSet;
++import java.util.Set;
++
++/**
++ * Per-app toggle in App Info forcing HardwareRenderer into SkiaGL (OpenGL ES)
++ * compatibility mode instead of the system SkiaVK Vulkan default, and restarting
++ * only the selected package immediately.
++ */
++public class SkiaGlRendererPreferenceController extends AppInfoPreferenceControllerBase
++        implements Preference.OnPreferenceChangeListener {
++
++    public static final String GLOBAL_SKIAGL_PACKAGES = "onespot_skiagl_packages";
++    public static final String DEFAULT_SKIAGL_PACKAGES = "com.instagram.android";
++
++    private String mPackageName;
++
++    public SkiaGlRendererPreferenceController(Context context, String preferenceKey) {
++        super(context, preferenceKey);
++    }
++
++    public SkiaGlRendererPreferenceController setPackageName(String packageName) {
++        mPackageName = packageName;
++        return this;
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        if (TextUtils.isEmpty(mPackageName) || "android".equals(mPackageName)) {
++            return CONDITIONALLY_UNAVAILABLE;
++        }
++        return AVAILABLE;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        super.updateState(preference);
++        if (preference instanceof TwoStatePreference switchPref) {
++            switchPref.setChecked(isPackageInBlocklist(mPackageName));
++        }
++    }
++
++    @Override
++    public boolean onPreferenceChange(Preference preference, Object newValue) {
++        if (!(newValue instanceof Boolean enabled) || TextUtils.isEmpty(mPackageName)) {
++            return false;
++        }
++        Set<String> packages = readBlocklist();
++        if (enabled) {
++            packages.add(mPackageName);
++        } else {
++            packages.remove(mPackageName);
++        }
++        Settings.Global.putString(
++                mContext.getContentResolver(),
++                GLOBAL_SKIAGL_PACKAGES,
++                TextUtils.join(",", packages));
++
++        ActivityManager am = mContext.getSystemService(ActivityManager.class);
++        if (am != null) {
++            am.forceStopPackage(mPackageName);
++        }
++        return true;
++    }
++
++    private boolean isPackageInBlocklist(String packageName) {
++        return !TextUtils.isEmpty(packageName) && readBlocklist().contains(packageName);
++    }
++
++    private Set<String> readBlocklist() {
++        Set<String> result = new LinkedHashSet<>();
++        String raw = Settings.Global.getString(
++                mContext.getContentResolver(), GLOBAL_SKIAGL_PACKAGES);
++        if (raw == null) {
++            raw = DEFAULT_SKIAGL_PACKAGES;
++        }
++        for (String item : raw.split(",")) {
++            String trimmed = item.trim();
++            if (!trimmed.isEmpty()) {
++                result.add(trimmed);
++            }
++        }
++        return result;
++    }
++}

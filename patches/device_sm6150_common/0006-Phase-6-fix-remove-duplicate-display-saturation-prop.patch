@@ -1,0 +1,31 @@
+From dc4e5a41447a955cf908c05166fbc1ef3cbfb49b Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 00:38:34 +0530
+Subject: [PATCH 6/9] Phase 6 fix: remove duplicate display saturation props
+ overridden by sweet/properties/vendor.prop
+
+Change-Id: Ibfacaab43b3f78d3c4d8e3c3f21b38e6ccf1a0a1
+---
+ vendor.prop | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/vendor.prop b/vendor.prop
+index b30f8ae..fb3e967 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -160,7 +160,6 @@ ro.surface_flinger.supports_background_blur=1
+ ro.surface_flinger.use_color_management=true
+ ro.surface_flinger.wcg_composition_dataspace=143261696
+ vendor.display.comp_mask=0
+-vendor.display.dataspace_saturation_matrix=1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0
+ vendor.display.disable_decimation=1
+ vendor.display.disable_excl_rect=0
+ vendor.display.disable_excl_rect_partial_fb=1
+@@ -175,7 +174,6 @@ vendor.gralloc.disable_ubwc=0
+ vendor.display.qdcm.mode_combine=1
+ 
+ # Display - Set color mode to Adaptive by default
+-persist.sys.sf.color_saturation=1.0
+ persist.sys.sf.native_mode=2
+ persist.sys.sf.color_mode=9
+ 

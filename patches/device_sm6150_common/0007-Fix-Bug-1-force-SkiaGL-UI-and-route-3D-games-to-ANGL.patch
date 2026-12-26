@@ -1,0 +1,33 @@
+From 67ccfd802995da2fa227789c0206272b090b6f14 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 17:56:26 +0530
+Subject: [PATCH 7/9] Fix Bug 1: force SkiaGL UI and route 3D games to ANGLE
+ cleanly
+
+Change-Id: Ief38ad1af43951acb12a7ef7651868e2be50ddd2
+---
+ .../settings/thermal/PerformanceTierManager.java      | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+index 8efdd02..c62b3c4 100644
+--- a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
++++ b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+@@ -109,6 +109,17 @@ public final class PerformanceTierManager {
+         if (Settings.Global.getString(cr, GLOBAL_SKIAGL_PACKAGES) == null) {
+             Settings.Global.putString(cr, GLOBAL_SKIAGL_PACKAGES, DEFAULT_SKIAGL_PACKAGES);
+         }
++        if (Settings.Global.getString(cr, Settings.Global.ANGLE_GL_DRIVER_ALL_ANGLE) == null) {
++            Settings.Global.putInt(cr, Settings.Global.ANGLE_GL_DRIVER_ALL_ANGLE, 0);
++        }
++        if (Settings.Global.getString(cr, Settings.Global.ANGLE_GL_DRIVER_SELECTION_PKGS)
++                == null) {
++            Settings.Global.putString(cr, Settings.Global.ANGLE_GL_DRIVER_SELECTION_PKGS,
++                    "com.miHoYo.GenshinImpact,com.activision.callofduty.shooter,"
++                    + "com.epicgames.fortnite,com.pubg.imobile");
++            Settings.Global.putString(cr, Settings.Global.ANGLE_GL_DRIVER_SELECTION_VALUES,
++                    "angle,angle,angle,angle");
++        }
+     }
+ 
+     public static boolean isSkiaGlFallbackPackage(Context context, String packageName) {

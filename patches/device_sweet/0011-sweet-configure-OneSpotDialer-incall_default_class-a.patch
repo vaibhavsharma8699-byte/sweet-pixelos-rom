@@ -1,0 +1,98 @@
+From 41acb3059681ef7aabb82c2a3da458d38b099a96 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Wed, 23 Dec 2026 00:55:58 +0530
+Subject: [PATCH 11/13] sweet: configure OneSpotDialer incall_default_class and
+ SweetTelecomOverlay
+
+Change-Id: If19eca8cde49baae747dfc4157ca47a571290dbf
+---
+ device.mk                                            |  1 +
+ .../packages/services/Telecomm/res/values/config.xml |  6 ++++++
+ .../services/Telephony/res/values/config.xml         |  5 +++++
+ rro_overlays/SweetTelecomOverlay/Android.bp          |  6 ++++++
+ rro_overlays/SweetTelecomOverlay/AndroidManifest.xml | 12 ++++++++++++
+ .../SweetTelecomOverlay/res/values/config.xml        |  6 ++++++
+ 6 files changed, 36 insertions(+)
+ create mode 100644 overlay-custom/packages/services/Telecomm/res/values/config.xml
+ create mode 100644 overlay-custom/packages/services/Telephony/res/values/config.xml
+ create mode 100644 rro_overlays/SweetTelecomOverlay/Android.bp
+ create mode 100644 rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
+ create mode 100644 rro_overlays/SweetTelecomOverlay/res/values/config.xml
+
+diff --git a/device.mk b/device.mk
+index cba2f4c..a912487 100644
+--- a/device.mk
++++ b/device.mk
+@@ -86,6 +86,7 @@ DEVICE_PACKAGE_OVERLAYS += \
+ PRODUCT_PACKAGES += \
+     SweetinproSettingsProvider \
+     SweetinproWifiOverlay \
++    SweetTelecomOverlay \
+     SweetWifiOverlay
+ 
+ # Power
+diff --git a/overlay-custom/packages/services/Telecomm/res/values/config.xml b/overlay-custom/packages/services/Telecomm/res/values/config.xml
+new file mode 100644
+index 0000000..42acea3
+--- /dev/null
++++ b/overlay-custom/packages/services/Telecomm/res/values/config.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- OneSpotDialer InCallService and main dialer entry points -->
++    <string name="incall_default_class" translatable="false">com.bookverse.contacts.service.FunPhoneInCallService</string>
++    <string name="dialer_default_class" translatable="false">com.bookverse.contacts.MainActivity</string>
++</resources>
+diff --git a/overlay-custom/packages/services/Telephony/res/values/config.xml b/overlay-custom/packages/services/Telephony/res/values/config.xml
+new file mode 100644
+index 0000000..732d7e9
+--- /dev/null
++++ b/overlay-custom/packages/services/Telephony/res/values/config.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- OneSpotDialer main dialer activity for TeleService -->
++    <string name="dialer_default_class" translatable="false">com.bookverse.contacts.MainActivity</string>
++</resources>
+diff --git a/rro_overlays/SweetTelecomOverlay/Android.bp b/rro_overlays/SweetTelecomOverlay/Android.bp
+new file mode 100644
+index 0000000..a42dab8
+--- /dev/null
++++ b/rro_overlays/SweetTelecomOverlay/Android.bp
+@@ -0,0 +1,6 @@
++// SPDX-License-Identifier: Apache-2.0
++
++runtime_resource_overlay {
++    name: "SweetTelecomOverlay",
++    product_specific: true,
++}
+diff --git a/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml b/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
+new file mode 100644
+index 0000000..0c7bb32
+--- /dev/null
++++ b/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.android.server.telecom.overlay.sweet"
++    android:versionCode="1"
++    android:versionName="1.0">
++    <application android:hasCode="false" />
++    <overlay
++        android:targetPackage="com.android.server.telecom"
++        android:targetName="TelecomLibCustomization"
++        android:isStatic="true"
++        android:priority="10" />
++</manifest>
+diff --git a/rro_overlays/SweetTelecomOverlay/res/values/config.xml b/rro_overlays/SweetTelecomOverlay/res/values/config.xml
+new file mode 100644
+index 0000000..fafc973
+--- /dev/null
++++ b/rro_overlays/SweetTelecomOverlay/res/values/config.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Override TelecomOverlay_GMS defaults for OneSpotDialer -->
++    <string name="incall_default_class" translatable="false">com.bookverse.contacts.service.FunPhoneInCallService</string>
++    <string name="dialer_default_class" translatable="false">com.bookverse.contacts.MainActivity</string>
++</resources>

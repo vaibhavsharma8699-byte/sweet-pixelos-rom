@@ -1,0 +1,142 @@
+From a492fe278a5db0176ffa05f909fb7918922e47a7 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Wed, 23 Dec 2026 13:29:02 +0530
+Subject: [PATCH 5/5] SystemUI/WM: Tune non-Newtonian shear-thinning fluid
+ springs & curves
+
+Change-Id: I4f9ba14aa8c6c7ec6fde21d6c4dd8592ab26aada
+---
+ .../shell/shared/animation/Interpolators.java | 13 ++++------
+ .../transition/DefaultTransitionHandler.java  |  4 ++--
+ .../animation/DialogTransitionAnimator.kt     | 24 +++++++++----------
+ .../systemui/animation/TransitionAnimator.kt  | 12 +++++-----
+ .../ui/viewmodel/BounceableTileViewModel.kt   |  2 +-
+ 5 files changed, 25 insertions(+), 30 deletions(-)
+
+diff --git a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/animation/Interpolators.java b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/animation/Interpolators.java
+index 43dd9b73b..017d686a6 100644
+--- a/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/animation/Interpolators.java
++++ b/libs/WindowManager/Shell/shared/src/com/android/wm/shell/shared/animation/Interpolators.java
+@@ -64,14 +64,14 @@ public class Interpolators {
+      * is disappearing e.g. when moving off screen.
+      */
+     public static final Interpolator EMPHASIZED_ACCELERATE = new PathInterpolator(
+-            0.3f, 0f, 0.8f, 0.15f);
++            0.38f, 0f, 0.85f, 0.18f);
+ 
+     /**
+      * The decelerating emphasized interpolator. Used for hero / emphasized movement of content that
+      * is appearing e.g. when coming from off screen
+      */
+     public static final Interpolator EMPHASIZED_DECELERATE = new PathInterpolator(
+-            0.05f, 0.7f, 0.1f, 1f);
++            0.04f, 0.86f, 0.12f, 1f);
+ 
+     /**
+      * The standard accelerating interpolator that should be used on every regular movement of
+@@ -122,13 +122,8 @@ public class Interpolators {
+      */
+     public static final Interpolator BACK_GESTURE = new BackGestureInterpolator();
+ 
+-    // Create the default emphasized interpolator
++    // Create the default emphasized interpolator (non-Newtonian shear-thinning fluid curve)
+     private static PathInterpolator createEmphasizedInterpolator() {
+-        Path path = new Path();
+-        // Doing the same as fast_out_extra_slow_in
+-        path.moveTo(0f, 0f);
+-        path.cubicTo(0.05f, 0f, 0.133333f, 0.06f, 0.166666f, 0.4f);
+-        path.cubicTo(0.208333f, 0.82f, 0.25f, 1f, 1f, 1f);
+-        return new PathInterpolator(path);
++        return new PathInterpolator(0.05f, 0.88f, 0.14f, 1f);
+     }
+ }
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
+index 89810e0f4..4194aecac 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/transition/DefaultTransitionHandler.java
+@@ -128,8 +128,8 @@ import java.util.function.Consumer;
+ 
+ /** The default handler that handles anything not already handled. */
+ public class DefaultTransitionHandler implements Transitions.TransitionHandler {
+-    private static final int SIZE_CHANGE_ANIMATION_DURATION = 400;
+-    private static final int MERGE_ANIMATION_DURATION = 400;
++    private static final int SIZE_CHANGE_ANIMATION_DURATION = 260;
++    private static final int MERGE_ANIMATION_DURATION = 240;
+ 
+     private final TransactionPool mTransactionPool;
+     private final DisplayController mDisplayController;
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+index 7a6ecf1df..59d5816dc 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/DialogTransitionAnimator.kt
+@@ -83,22 +83,22 @@ constructor(
+ 
+         val LAUNCH_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 280f,
+-                centerXDampingRatio = 0.88f,
+-                centerYStiffness = 280f,
+-                centerYDampingRatio = 0.88f,
+-                scaleStiffness = 280f,
+-                scaleDampingRatio = 0.88f,
++                centerXStiffness = 620f,
++                centerXDampingRatio = 0.92f,
++                centerYStiffness = 620f,
++                centerYDampingRatio = 0.92f,
++                scaleStiffness = 620f,
++                scaleDampingRatio = 0.92f,
+             )
+ 
+         val COLLAPSE_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 260f,
+-                centerXDampingRatio = 0.90f,
+-                centerYStiffness = 260f,
+-                centerYDampingRatio = 0.90f,
+-                scaleStiffness = 260f,
+-                scaleDampingRatio = 0.90f,
++                centerXStiffness = 560f,
++                centerXDampingRatio = 0.93f,
++                centerYStiffness = 560f,
++                centerYDampingRatio = 0.93f,
++                scaleStiffness = 560f,
++                scaleDampingRatio = 0.93f,
+             )
+ 
+         // We use the same interpolator for X and Y axis to make sure the dialog does not move out
+diff --git a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+index 6249956e3..b7280ecf2 100644
+--- a/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
++++ b/packages/SystemUI/animation/src/com/android/systemui/animation/TransitionAnimator.kt
+@@ -68,12 +68,12 @@ class TransitionAnimator(
+         /** Default parameters for the multi-spring animator. */
+         private val DEFAULT_SPRING_PARAMS =
+             SpringParams(
+-                centerXStiffness = 280f,
+-                centerXDampingRatio = 0.88f,
+-                centerYStiffness = 280f,
+-                centerYDampingRatio = 0.88f,
+-                scaleStiffness = 280f,
+-                scaleDampingRatio = 0.88f,
++                centerXStiffness = 620f,
++                centerXDampingRatio = 0.92f,
++                centerYStiffness = 620f,
++                centerYDampingRatio = 0.92f,
++                scaleStiffness = 620f,
++                scaleDampingRatio = 0.92f,
+             )
+ 
+         /** The interpolators when animating a View into an app using a spring animator. */
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+index 593b25c49..bbbb41f67 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/viewmodel/BounceableTileViewModel.kt
+@@ -64,7 +64,7 @@ class BounceableTileViewModel(
+         )
+         animateTo(
+             valueAtRest,
+-            animationSpec = spring(dampingRatio = 0.88f, stiffness = 280f),
++            animationSpec = spring(dampingRatio = 0.90f, stiffness = 520f),
+         )
+     }
+ 

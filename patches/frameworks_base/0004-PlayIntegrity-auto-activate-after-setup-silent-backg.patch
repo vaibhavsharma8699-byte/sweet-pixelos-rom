@@ -1,0 +1,251 @@
+From 09cd3a380fd93ff37307677d7da5fe109fd4f06b Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 22:46:30 +0530
+Subject: [PATCH 4/5] PlayIntegrity: auto-activate after setup & silent
+ background canary PIF sync
+
+Change-Id: I9b63fe84b6fbb32de3e676b8ceba4fd86a02f7c8
+---
+ .../android/server/spoof/SpoofManager.java    | 172 +++++++++++++++++-
+ 1 file changed, 163 insertions(+), 9 deletions(-)
+
+diff --git a/services/core/java/com/android/server/spoof/SpoofManager.java b/services/core/java/com/android/server/spoof/SpoofManager.java
+index b30cde39b..5edfcbd02 100644
+--- a/services/core/java/com/android/server/spoof/SpoofManager.java
++++ b/services/core/java/com/android/server/spoof/SpoofManager.java
+@@ -62,6 +62,7 @@ public class SpoofManager {
+     // setup. The flag is persisted, so later boots start spoofing straight away;
+     // a clean flash wipes /data and the flag with it.
+     private static final String ACTIVATED_KEY = "spoof_activated";
++    private static final String PIF_AUTO_OPT_OUT_KEY = "spoof_pif_auto_opt_out";
+     private static final String SETTINGS_PACKAGE = "com.android.settings";
+ 
+     private static final String GMS_PACKAGE = "com.google.android.gms";
+@@ -114,11 +115,12 @@ public class SpoofManager {
+     };
+ 
+     private BroadcastReceiver mPackageAddedReceiver;
+-    // Nothing spoof-related runs until the user first opens Settings (after setup):
+-    // the config getters below return null and GMS is left alone. Set once by
+-    // enableSpoofing() and persisted in ACTIVATED_KEY.
++    // Activates automatically once setup provisioning completes (so clean flashes
++    // don't kill GMS mid-Setup Wizard), without requiring the user to open Settings.
+     private volatile boolean mActivated;
++    private volatile boolean mHadKeybox;
+     private TaskStackListener mTaskListener;
++    private ContentObserver mProvisioningObserver;
+ 
+     private final Map<String, String> mCache = new ConcurrentHashMap<>();
+     private volatile Map<String, TrickyStoreService.Mode> mTargets = Collections.emptyMap();
+@@ -153,6 +155,8 @@ public class SpoofManager {
+                 refreshKey(last);
+                 if (Settings.Secure.SPOOF_PIF_CONFIG.equals(last)) {
+                     onPifConfigChanged();
++                } else if (Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX.equals(last)) {
++                    onKeyboxChanged();
+                 }
+                 Log.i(TAG, "Spoof config refreshed: " + last);
+             }
+@@ -162,13 +166,19 @@ public class SpoofManager {
+                     Settings.Secure.getUriFor(key), false, mObserver, UserHandle.USER_ALL);
+         }
+ 
++        mHadKeybox = hasNonEmptyCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
+         mActivated = Settings.Secure.getIntForUser(
+                 mResolver, ACTIVATED_KEY, 0, UserHandle.USER_SYSTEM) != 0;
+         if (mActivated) {
+             seedDefaultTargetsIfUnset();
++            seedDefaultPifIfUnset();
+             stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
++        } else if (isDeviceProvisioned()) {
++            Log.i(TAG, "Device provisioned, enabling spoofing automatically");
++            mHandler.post(this::enableSpoofing);
+         } else {
+-            Log.i(TAG, "Spoofing off until Settings is opened for the first time");
++            Log.i(TAG, "Waiting for device setup completion to enable spoofing");
++            registerProvisioningWatcher();
+             registerSettingsWatcher();
+         }
+ 
+@@ -193,10 +203,42 @@ public class SpoofManager {
+         Log.i(TAG, "SpoofManager ready");
+     }
+ 
++    private void registerProvisioningWatcher() {
++        if (mProvisioningObserver != null || mResolver == null) return;
++        mProvisioningObserver = new ContentObserver(mHandler) {
++            @Override
++            public void onChange(boolean selfChange) {
++                if (!mActivated && isDeviceProvisioned()) {
++                    enableSpoofing();
++                }
++            }
++        };
++        try {
++            mResolver.registerContentObserver(
++                    Settings.Global.getUriFor(Settings.Global.DEVICE_PROVISIONED),
++                    false, mProvisioningObserver, UserHandle.USER_ALL);
++            mResolver.registerContentObserver(
++                    Settings.Secure.getUriFor(Settings.Secure.USER_SETUP_COMPLETE),
++                    false, mProvisioningObserver, UserHandle.USER_ALL);
++        } catch (Exception e) {
++            Log.w(TAG, "Failed to register provisioning watcher", e);
++            mProvisioningObserver = null;
++        }
++    }
++
++    private void unregisterProvisioningWatcher() {
++        if (mProvisioningObserver == null || mResolver == null) return;
++        try {
++            mResolver.unregisterContentObserver(mProvisioningObserver);
++        } catch (Exception e) {
++            Log.w(TAG, "Failed to unregister provisioning watcher", e);
++        }
++        mProvisioningObserver = null;
++    }
++
+     /**
+-     * Watches for the first time the user brings Settings to the front. Only
+-     * counts once setup is finished: Setup Wizard opens Settings screens (lock
+-     * screen, fingerprint) and must not trigger the GMS restart.
++     * Watches for the first time the user brings Settings to the front after
++     * provisioning as a fallback trigger alongside registerProvisioningWatcher().
+      */
+     private void registerSettingsWatcher() {
+         mTaskListener = new TaskStackListener() {
+@@ -240,11 +282,13 @@ public class SpoofManager {
+         if (mActivated) return;
+         mActivated = true;
+         Settings.Secure.putIntForUser(mResolver, ACTIVATED_KEY, 1, UserHandle.USER_SYSTEM);
++        unregisterProvisioningWatcher();
+         unregisterSettingsWatcher();
+-        Log.i(TAG, "Settings opened, enabling spoofing");
++        Log.i(TAG, "Enabling spoofing automatically");
++        seedDefaultTargetsIfUnset();
++        seedDefaultPifIfUnset();
+         PlayIntegritySpoofService.getInstance().loadConfig();
+         TrickyStoreService.getInstance().initialize();
+-        seedDefaultTargetsIfUnset();
+         stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
+         killGmsFamily();
+     }
+@@ -331,9 +375,119 @@ public class SpoofManager {
+         Settings.Secure.putStringForUser(
+                 mResolver, Settings.Secure.SPOOF_TRICKYSTORE_TARGET,
+                 TrickyStoreService.DEFAULT_TARGET_LIST, UserHandle.USER_SYSTEM);
++        mCache.put(Settings.Secure.SPOOF_TRICKYSTORE_TARGET, TrickyStoreService.DEFAULT_TARGET_LIST);
++        mTargets = parseTargets(TrickyStoreService.DEFAULT_TARGET_LIST);
+         Log.i(TAG, "Seeded default TrickyStore targets");
+     }
+ 
++    private boolean hasNonEmptyCached(String key) {
++        final String val = getCached(key);
++        return val != null && !val.trim().isEmpty();
++    }
++
++    /**
++     * Seeds the built-in Pixel 6a (bluejay) canary fallback PIF profile on first
++     * activation if no PIF config exists and the user hasn't opted out by deleting
++     * it. Without a keybox loaded, spoofProvider is enabled so DroidGuard falls
++     * back cleanly until a newer canary profile is synced or a keybox is imported.
++     */
++    private void seedDefaultPifIfUnset() {
++        if (Settings.Secure.getIntForUser(
++                mResolver, PIF_AUTO_OPT_OUT_KEY, 0, UserHandle.USER_SYSTEM) != 0) {
++            return;
++        }
++        final String current = Settings.Secure.getStringForUser(
++                mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM);
++        if (current != null && !current.trim().isEmpty()) {
++            return;
++        }
++        PixelDeviceRepository.PixelProfile profile = null;
++        for (PixelDeviceRepository.PixelProfile p : PixelDeviceRepository.FALLBACK_PROFILES) {
++            if (PixelDeviceRepository.PIF_DEFAULT_CODENAME.equals(p.codename)) {
++                profile = p;
++                break;
++            }
++        }
++        if (profile == null && !PixelDeviceRepository.FALLBACK_PROFILES.isEmpty()) {
++            profile = PixelDeviceRepository.FALLBACK_PROFILES.get(0);
++        }
++        if (profile == null) return;
++
++        try {
++            final boolean hasKeybox = hasNonEmptyCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
++            final JSONObject json = new JSONObject();
++            final String brand = profile.brand == null ? "google" : profile.brand;
++            final String manufacturer = brand.isEmpty() ? "Google"
++                    : Character.toUpperCase(brand.charAt(0)) + brand.substring(1);
++            json.put("MANUFACTURER", manufacturer);
++            json.put("BRAND", brand);
++            json.put("MODEL", profile.model);
++            json.put("PRODUCT", profile.product);
++            json.put("DEVICE", profile.device);
++            json.put("FINGERPRINT", profile.fingerprint);
++            json.put("SECURITY_PATCH", profile.securityPatch);
++            json.put("DEVICE_INITIAL_SDK_INT",
++                    PixelDeviceRepository.getInitialSdkInt(profile.device));
++            if (profile.isCanary && profile.securityPatch != null
++                    && profile.securityPatch.length() >= 7) {
++                json.put("_canary_month", profile.securityPatch.substring(0, 7));
++            }
++            json.put("spoofBuild", "1");
++            json.put("spoofProps", "1");
++            json.put("spoofProvider", hasKeybox ? "0" : "1");
++            json.put("spoofSignature", "0");
++            json.put("manually_imported", false);
++
++            final String serialized = json.toString(2);
++            Settings.Secure.putStringForUser(
++                    mResolver, Settings.Secure.SPOOF_PIF_CONFIG,
++                    serialized, UserHandle.USER_SYSTEM);
++            mCache.put(Settings.Secure.SPOOF_PIF_CONFIG, serialized);
++
++            final String existingPatch = Settings.Secure.getStringForUser(
++                    mResolver, Settings.Secure.SPOOF_TRICKYSTORE_PATCH, UserHandle.USER_SYSTEM);
++            if (existingPatch == null || existingPatch.trim().isEmpty()) {
++                Settings.Secure.putStringForUser(
++                        mResolver, Settings.Secure.SPOOF_TRICKYSTORE_PATCH,
++                        profile.securityPatch, UserHandle.USER_SYSTEM);
++                mCache.put(Settings.Secure.SPOOF_TRICKYSTORE_PATCH, profile.securityPatch);
++            }
++            Log.i(TAG, "Seeded default fallback PIF profile (" + profile.codename + ")");
++        } catch (Exception e) {
++            Log.w(TAG, "Failed to seed default PIF profile", e);
++        }
++    }
++
++    /**
++     * Keeps auto-managed PIF configs aligned with TrickyStore keybox presence:
++     * spoofProvider is disabled when a keybox is installed (letting TrickyStore
++     * handle hardware attestation) and re-enabled if the keybox is removed.
++     */
++    private void onKeyboxChanged() {
++        final boolean hasKeybox = hasNonEmptyCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
++        if (hasKeybox == mHadKeybox) return;
++        mHadKeybox = hasKeybox;
++
++        final String raw = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
++        if (raw == null || !raw.trim().startsWith("{")) return;
++        try {
++            final JSONObject json = new JSONObject(raw);
++            if (json.optBoolean("manually_imported", false)) return;
++            final String desired = hasKeybox ? "0" : "1";
++            if (desired.equals(json.optString("spoofProvider", ""))) return;
++            json.put("spoofProvider", desired);
++            final String updated = json.toString(2);
++            Settings.Secure.putStringForUser(
++                    mResolver, Settings.Secure.SPOOF_PIF_CONFIG,
++                    updated, UserHandle.USER_SYSTEM);
++            mCache.put(Settings.Secure.SPOOF_PIF_CONFIG, updated);
++            killGmsFamily();
++            Log.i(TAG, "Updated spoofProvider=" + desired + " (keybox present=" + hasKeybox + ")");
++        } catch (Exception e) {
++            Log.w(TAG, "Failed to sync spoofProvider with keybox change", e);
++        }
++    }
++
+     /**
+      * Adds a newly-installed package to the TrickyStore target list in AUTO
+      * mode, unless it's already present or is a known Xposed/LSPosed manager

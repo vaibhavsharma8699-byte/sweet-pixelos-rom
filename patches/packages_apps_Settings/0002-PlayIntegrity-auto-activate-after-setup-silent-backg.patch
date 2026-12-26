@@ -1,0 +1,359 @@
+From 6089e50d204cb9c009749d483619a318b2fa349a Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 22:46:30 +0530
+Subject: [PATCH 2/2] PlayIntegrity: auto-activate after setup & silent
+ background canary PIF sync
+
+Change-Id: If614dcf6b12420d59b2674403448d5502371224d
+---
+ AndroidManifest.xml                           |  14 ++
+ .../spoof/PifAutoUpdateJobService.java        | 205 ++++++++++++++++++
+ .../spoof/PifAutoUpdateReceiver.java          |  34 +++
+ .../development/spoof/PifSettings.java        |   9 +-
+ .../development/spoof/SpoofStore.java         |   9 +
+ 5 files changed, 270 insertions(+), 1 deletion(-)
+ create mode 100644 src/com/android/settings/development/spoof/PifAutoUpdateJobService.java
+ create mode 100644 src/com/android/settings/development/spoof/PifAutoUpdateReceiver.java
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 23e503b..e1e818d 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -6281,6 +6281,20 @@
+             android:exported="false"
+             android:featureFlag="com.android.settings.flags.enable_satellite_tile" />
+ 
++        <receiver
++            android:name="com.android.settings.development.spoof.PifAutoUpdateReceiver"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
++            </intent-filter>
++        </receiver>
++
++        <service
++            android:name="com.android.settings.development.spoof.PifAutoUpdateJobService"
++            android:permission="android.permission.BIND_JOB_SERVICE"
++            android:exported="false" />
++
+         <service
+             android:name="com.android.settings.network.telephony.satellite.quicksettings.SatelliteTileService"
+             android:enabled="false"
+diff --git a/src/com/android/settings/development/spoof/PifAutoUpdateJobService.java b/src/com/android/settings/development/spoof/PifAutoUpdateJobService.java
+new file mode 100644
+index 0000000..f6c65c0
+--- /dev/null
++++ b/src/com/android/settings/development/spoof/PifAutoUpdateJobService.java
+@@ -0,0 +1,205 @@
++/*
++ * Copyright (C) 2026 The PixelOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.spoof;
++
++import android.app.job.JobInfo;
++import android.app.job.JobParameters;
++import android.app.job.JobScheduler;
++import android.app.job.JobService;
++import android.content.ComponentName;
++import android.content.ContentResolver;
++import android.content.Context;
++import android.provider.Settings;
++import android.text.TextUtils;
++import android.util.Log;
++
++import com.android.internal.util.custom.PixelDeviceRepository;
++
++import org.json.JSONObject;
++
++import java.util.List;
++import java.util.concurrent.TimeUnit;
++
++/**
++ * Silently fetches and refreshes the recommended Pixel canary PIF profile in the
++ * background when connected, without notifications, launcher icons, or user
++ * prompts. Respects manual PIF imports and explicit deletion opt-outs.
++ */
++public class PifAutoUpdateJobService extends JobService {
++    private static final String TAG = "PifAutoUpdateJob";
++    private static final int JOB_ID_IMMEDIATE = 842101;
++    private static final int JOB_ID_PERIODIC = 842102;
++    private static final long PERIODIC_INTERVAL_MS = TimeUnit.HOURS.toMillis(24);
++    private static final long SYNC_MAX_AGE_MS = TimeUnit.DAYS.toMillis(7);
++    private static final long EXPIRY_REFRESH_DAYS = 7L;
++
++    private volatile boolean mCancelled;
++
++    /** Schedules periodic background freshness checks and an online sync if currently stale. */
++    public static void scheduleJobs(Context context) {
++        if (context == null) return;
++        final JobScheduler scheduler = context.getSystemService(JobScheduler.class);
++        if (scheduler == null) return;
++        final ComponentName component = new ComponentName(context, PifAutoUpdateJobService.class);
++
++        if (scheduler.getPendingJob(JOB_ID_PERIODIC) == null) {
++            JobInfo periodic = new JobInfo.Builder(JOB_ID_PERIODIC, component)
++                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
++                    .setPeriodic(PERIODIC_INTERVAL_MS)
++                    .setPersisted(true)
++                    .build();
++            scheduler.schedule(periodic);
++        }
++
++        if (needsSync(context) && scheduler.getPendingJob(JOB_ID_IMMEDIATE) == null) {
++            JobInfo immediate = new JobInfo.Builder(JOB_ID_IMMEDIATE, component)
++                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
++                    .setBackoffCriteria(
++                            TimeUnit.MINUTES.toMillis(15), JobInfo.BACKOFF_POLICY_EXPONENTIAL)
++                    .build();
++            scheduler.schedule(immediate);
++        }
++    }
++
++    private static boolean isProvisioned(Context context) {
++        final ContentResolver cr = context.getContentResolver();
++        return Settings.Global.getInt(cr, Settings.Global.DEVICE_PROVISIONED, 0) != 0
++                && Settings.Secure.getInt(cr, Settings.Secure.USER_SETUP_COMPLETE, 0) != 0;
++    }
++
++    private static boolean isAutoSyncEligible(ContentResolver cr) {
++        if (SpoofStore.getInt(cr, true, SpoofStore.PIF_ENABLED, 1) == 0) return false;
++        if (SpoofStore.getInt(cr, false, SpoofStore.PIF_AUTO_OPT_OUT, 0) != 0) return false;
++        JSONObject config = SpoofStore.readPif(cr);
++        return !config.optBoolean("manually_imported", false);
++    }
++
++    private static boolean needsSync(Context context) {
++        final ContentResolver cr = context.getContentResolver();
++        if (!isAutoSyncEligible(cr)) return false;
++
++        final JSONObject config = SpoofStore.readPif(cr);
++        if (config.length() == 0 || TextUtils.isEmpty(config.optString("FINGERPRINT", ""))) {
++            return true;
++        }
++        final String canaryMonth = config.optString("_canary_month", "");
++        final String releaseDate = config.optString("_canary_release_date", "");
++        if (TextUtils.isEmpty(releaseDate)) {
++            return true;
++        }
++        final Long daysLeft = PixelDeviceRepository.getDaysUntilExpiry(canaryMonth, releaseDate);
++        if (daysLeft != null && daysLeft <= EXPIRY_REFRESH_DAYS) {
++            return true;
++        }
++        final long lastSync = parseLongSafe(SpoofStore.getString(cr, SpoofStore.PIF_AUTO_LAST_SYNC_MS));
++        return lastSync <= 0L || (System.currentTimeMillis() - lastSync) >= SYNC_MAX_AGE_MS;
++    }
++
++    private static long parseLongSafe(String value) {
++        if (TextUtils.isEmpty(value)) return 0L;
++        try {
++            return Long.parseLong(value.trim());
++        } catch (NumberFormatException e) {
++            return 0L;
++        }
++    }
++
++    @Override
++    public boolean onStartJob(JobParameters params) {
++        mCancelled = false;
++        final Context appContext = getApplicationContext();
++        new Thread(() -> runSync(params, appContext), "pif-auto-sync").start();
++        return true;
++    }
++
++    @Override
++    public boolean onStopJob(JobParameters params) {
++        mCancelled = true;
++        return true;
++    }
++
++    private void runSync(JobParameters params, Context context) {
++        boolean reschedule = false;
++        try {
++            if (!isProvisioned(context)) {
++                reschedule = true;
++                return;
++            }
++            if (!needsSync(context)) {
++                return;
++            }
++            List<PixelDeviceRepository.PixelProfile> profiles =
++                    PixelDeviceRepository.getProfiles(context, true);
++            if (mCancelled || profiles == null || profiles.isEmpty()) {
++                reschedule = true;
++                return;
++            }
++
++            final String recommended = PixelDeviceRepository.getDefaultPifCodename(profiles);
++            PixelDeviceRepository.PixelProfile chosen = null;
++            for (PixelDeviceRepository.PixelProfile p : profiles) {
++                if (recommended.equals(p.codename)) {
++                    chosen = p;
++                    break;
++                }
++            }
++            if (chosen == null || chosen.fetchedAt <= 0L
++                    || !PixelDeviceRepository.isValidFingerprint(chosen.fingerprint)) {
++                // Offline fallback or empty fetch: retry with backoff once network works.
++                reschedule = true;
++                return;
++            }
++
++            final ContentResolver cr = context.getContentResolver();
++            if (!isAutoSyncEligible(cr)) {
++                return;
++            }
++            final JSONObject existing = SpoofStore.readPif(cr);
++            SpoofStore.putString(cr, SpoofStore.PIF_AUTO_LAST_SYNC_MS,
++                    Long.toString(System.currentTimeMillis()));
++
++            final String oldFp = existing.optString("FINGERPRINT", "");
++            final String oldPatch = existing.optString("SECURITY_PATCH", "");
++            final String oldRelease = existing.optString("_canary_release_date", "");
++            if (TextUtils.equals(oldFp, chosen.fingerprint)
++                    && TextUtils.equals(oldPatch, chosen.securityPatch)
++                    && TextUtils.equals(oldRelease, chosen.releaseDate)) {
++                return;
++            }
++
++            final JSONObject updated = SpoofStore.profileConfig(existing, chosen);
++            if (!updated.has("spoofBuild")) updated.put("spoofBuild", "1");
++            if (!updated.has("spoofProps")) updated.put("spoofProps", "1");
++            if (!existing.has("spoofProvider")) {
++                updated.put("spoofProvider", SpoofStore.hasKeybox(cr) ? "0" : "1");
++            }
++            SpoofStore.writePif(cr, updated);
++            SpoofStore.updatePatchIfSimple(cr, chosen.securityPatch);
++
++            if (!TextUtils.equals(oldFp, chosen.fingerprint)
++                    || !TextUtils.equals(oldPatch, chosen.securityPatch)) {
++                SpoofStore.stopGms(context);
++            }
++            Log.i(TAG, "Silently synced PIF profile (" + chosen.codename + ")");
++        } catch (Exception e) {
++            Log.w(TAG, "Background PIF sync failed", e);
++            reschedule = true;
++        } finally {
++            jobFinished(params, reschedule);
++        }
++    }
++}
+diff --git a/src/com/android/settings/development/spoof/PifAutoUpdateReceiver.java b/src/com/android/settings/development/spoof/PifAutoUpdateReceiver.java
+new file mode 100644
+index 0000000..1b8a928
+--- /dev/null
++++ b/src/com/android/settings/development/spoof/PifAutoUpdateReceiver.java
+@@ -0,0 +1,34 @@
++/*
++ * Copyright (C) 2026 The PixelOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.spoof;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++
++/** Schedules silent background PIF freshness checks after boot or package update. */
++public class PifAutoUpdateReceiver extends BroadcastReceiver {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        if (context == null || intent == null) return;
++        final String action = intent.getAction();
++        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
++                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
++            PifAutoUpdateJobService.scheduleJobs(context.getApplicationContext());
++        }
++    }
++}
+diff --git a/src/com/android/settings/development/spoof/PifSettings.java b/src/com/android/settings/development/spoof/PifSettings.java
+index 12ffb73..360b498 100644
+--- a/src/com/android/settings/development/spoof/PifSettings.java
++++ b/src/com/android/settings/development/spoof/PifSettings.java
+@@ -241,6 +241,7 @@ public class PifSettings extends DashboardFragment implements DeveloperOptionAwa
+                 .setMessage(R.string.pif_delete_message)
+                 .setPositiveButton(R.string.pif_delete, (d, w) -> {
+                     ContentResolver cr = requireContext().getContentResolver();
++                    SpoofStore.putInt(cr, false, SpoofStore.PIF_AUTO_OPT_OUT, 1);
+                     SpoofStore.putString(cr, Settings.Secure.SPOOF_PIF_CONFIG, null);
+                     SpoofStore.stopGms(requireContext());
+                     refresh();
+@@ -262,6 +263,7 @@ public class PifSettings extends DashboardFragment implements DeveloperOptionAwa
+             }
+             json.put("manually_imported", true);
+             ContentResolver cr = requireContext().getContentResolver();
++            SpoofStore.putInt(cr, false, SpoofStore.PIF_AUTO_OPT_OUT, 0);
+             SpoofStore.writePif(cr, json);
+             SpoofStore.updatePatchIfSimple(cr, json.optString("SECURITY_PATCH", ""));
+             SpoofStore.stopGms(requireContext());
+@@ -344,7 +346,12 @@ public class PifSettings extends DashboardFragment implements DeveloperOptionAwa
+         }
+         try {
+             ContentResolver cr = requireContext().getContentResolver();
+-            JSONObject json = SpoofStore.profileConfig(SpoofStore.readPif(cr), profile);
++            JSONObject existing = SpoofStore.readPif(cr);
++            JSONObject json = SpoofStore.profileConfig(existing, profile);
++            if (!existing.has("spoofProvider")) {
++                json.put("spoofProvider", SpoofStore.hasKeybox(cr) ? "0" : "1");
++            }
++            SpoofStore.putInt(cr, false, SpoofStore.PIF_AUTO_OPT_OUT, 0);
+             SpoofStore.writePif(cr, json);
+             SpoofStore.updatePatchIfSimple(cr, profile.securityPatch);
+             SpoofStore.stopGms(requireContext());
+diff --git a/src/com/android/settings/development/spoof/SpoofStore.java b/src/com/android/settings/development/spoof/SpoofStore.java
+index 0b5b1f1..4307124 100644
+--- a/src/com/android/settings/development/spoof/SpoofStore.java
++++ b/src/com/android/settings/development/spoof/SpoofStore.java
+@@ -55,6 +55,8 @@ final class SpoofStore {
+     private static final String TAG = "SpoofStore";
+ 
+     static final String PIF_ENABLED = "spoof_pif_enabled";
++    static final String PIF_AUTO_OPT_OUT = "spoof_pif_auto_opt_out";
++    static final String PIF_AUTO_LAST_SYNC_MS = "spoof_pif_auto_last_sync_ms";
+     static final String TRICKY_ENABLED = "spoof_trickystore_enabled";
+     static final String KEYBOX_SOURCE = "spoof_trickystore_keybox_source";
+     static final String SOURCE_USER = "user";
+@@ -142,11 +144,18 @@ final class SpoofStore {
+                 .show();
+     }
+ 
++    static boolean hasKeybox(ContentResolver cr) {
++        String stored = getString(cr, Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
++        return stored != null && !stored.trim().isEmpty();
++    }
++
+     static void resetDefaults(ContentResolver cr) {
+         putString(cr, Settings.Secure.SPOOF_TRICKYSTORE_TARGET,
+                 TrickyStoreService.DEFAULT_TARGET_LIST);
+         putString(cr, Settings.Secure.SPOOF_TRICKYSTORE_PATCH, "");
+         putString(cr, Settings.Secure.SPOOF_PIF_CONFIG, "");
++        putInt(cr, false, PIF_AUTO_OPT_OUT, 0);
++        putString(cr, PIF_AUTO_LAST_SYNC_MS, "");
+     }
+ 
+     static JSONObject readPif(ContentResolver cr) {

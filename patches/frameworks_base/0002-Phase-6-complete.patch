@@ -1,0 +1,97 @@
+From 9cbba1c96ed691922257309e532539ddfd5cf5e1 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 22:50:58 +0530
+Subject: [PATCH 2/5] Phase 6 complete
+
+Change-Id: I75c922a9235c0431a08a68646f60b13c5c7e87f5
+---
+ core/java/android/app/ActivityThread.java     | 25 +++++++++++++++++++
+ .../android/graphics/HardwareRenderer.java    |  7 ++++++
+ .../jni/android_graphics_HardwareRenderer.cpp |  6 +++++
+ 3 files changed, 38 insertions(+)
+
+diff --git a/core/java/android/app/ActivityThread.java b/core/java/android/app/ActivityThread.java
+index 44ae616a9..c14cf136f 100644
+--- a/core/java/android/app/ActivityThread.java
++++ b/core/java/android/app/ActivityThread.java
+@@ -7911,6 +7911,30 @@ public final class ActivityThread extends ClientTransactionHandler
+         WindowManagerGlobal.getInstance().trimMemory(level);
+     }
+ 
++    private static final String GLOBAL_SKIAGL_PACKAGES = "onespot_skiagl_packages";
++    private static final String DEFAULT_SKIAGL_PACKAGES = "com.instagram.android";
++
++    private static void applyPerPackageSkiaGlFallback(Context appContext, String packageName) {
++        if (packageName == null || packageName.isEmpty() || "android".equals(packageName)) {
++            return;
++        }
++        try {
++            String blocklist = Settings.Global.getString(
++                    appContext.getContentResolver(), GLOBAL_SKIAGL_PACKAGES);
++            if (blocklist == null) {
++                blocklist = DEFAULT_SKIAGL_PACKAGES;
++            }
++            for (String entry : blocklist.split(",")) {
++                if (packageName.equals(entry.trim())) {
++                    HardwareRenderer.nForceSkiaGLPipeline();
++                    return;
++                }
++            }
++        } catch (Throwable t) {
++            Slog.w(TAG, "Failed checking SkiaGL fallback for " + packageName, t);
++        }
++    }
++
+     private void setupGraphicsSupport(Context context) {
+         Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "setupGraphicsSupport");
+ 
+@@ -8226,6 +8250,7 @@ public final class ActivityThread extends ClientTransactionHandler
+         }
+ 
+         if (!Process.isIsolated()) {
++            applyPerPackageSkiaGlFallback(appContext, data.appInfo.packageName);
+             final int oldMask = StrictMode.allowThreadDiskWritesMask();
+             try {
+                 setupGraphicsSupport(appContext);
+diff --git a/graphics/java/android/graphics/HardwareRenderer.java b/graphics/java/android/graphics/HardwareRenderer.java
+index 7b7c88901..36cbb097d 100644
+--- a/graphics/java/android/graphics/HardwareRenderer.java
++++ b/graphics/java/android/graphics/HardwareRenderer.java
+@@ -1790,6 +1790,13 @@ public class HardwareRenderer {
+     protected static native void setupPersistentGraphicsCache(
+             String openglShaderCachePath, String skiaShaderCachePath, String skiaPipelineCachePath);
+ 
++    /**
++     * Force SkiaGL (OpenGL ES) pipeline for the current process before RenderThread init.
++     *
++     * @hide
++     */
++    public static native void nForceSkiaGLPipeline();
++
+     private static native void nRotateProcessStatsBuffer();
+ 
+     private static native void nSetProcessStatsBuffer(int fd);
+diff --git a/libs/hwui/jni/android_graphics_HardwareRenderer.cpp b/libs/hwui/jni/android_graphics_HardwareRenderer.cpp
+index 35161f70e..d065cfa63 100644
+--- a/libs/hwui/jni/android_graphics_HardwareRenderer.cpp
++++ b/libs/hwui/jni/android_graphics_HardwareRenderer.cpp
+@@ -1160,6 +1160,10 @@ static jboolean android_view_ThreadedRenderer_isWebViewOverlaysEnabled(JNIEnv* e
+     return Properties::enableWebViewOverlays;
+ }
+ 
++static void android_view_ThreadedRenderer_forceSkiaGLPipeline(JNIEnv* env, jclass clazz) {
++    Properties::overrideRenderPipelineType(RenderPipelineType::SkiaGL);
++}
++
+ // ----------------------------------------------------------------------------
+ // JNI Glue
+ // ----------------------------------------------------------------------------
+@@ -1169,6 +1173,8 @@ const char* const kClassPathName = "android/graphics/HardwareRenderer";
+ static const JNINativeMethod gMethods[] = {
+         {"nRotateProcessStatsBuffer", "()V",
+          (void*)android_view_ThreadedRenderer_rotateProcessStatsBuffer},
++        {"nForceSkiaGLPipeline", "()V",
++         (void*)android_view_ThreadedRenderer_forceSkiaGLPipeline},
+         {"nSetProcessStatsBuffer", "(I)V",
+          (void*)android_view_ThreadedRenderer_setProcessStatsBuffer},
+         {"nGetRenderThreadTid", "(J)I", (void*)android_view_ThreadedRenderer_getRenderThreadTid},

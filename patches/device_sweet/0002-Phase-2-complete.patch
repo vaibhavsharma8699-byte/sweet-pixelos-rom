@@ -1,0 +1,23 @@
+From 35266aaa040120a56dd18eb72221a26a09de471b Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 19:06:11 +0530
+Subject: [PATCH 02/13] Phase 2 complete
+
+Change-Id: Ib71f2d835ba65b2ccf653047a7b6ad1ec8ce5af7
+---
+ .../frameworks/base/core/res/res/values/config_custom_rom.xml   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+index 44389f7..fd55417 100755
+--- a/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
++++ b/overlay-custom/frameworks/base/core/res/res/values/config_custom_rom.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <!-- Default Dialer and Messaging roles -->
+-    <string name="config_defaultDialer" translatable="false">com.sweet.dotdialer</string>
++    <string name="config_defaultDialer" translatable="false">com.onespot.dialer</string>
+     <string name="config_defaultSms" translatable="false">com.sweet.dotmessages</string>
+ 
+     <!-- Snappy ColorOS-inspired transition timings -->

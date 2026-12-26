@@ -1,0 +1,18 @@
+# Large binaries & build artifacts
+pixelos_build.img
+*.img
+*.zip
+out/
+# Signing keys (NEVER commit release private keys)
+keys/
+*.pk8
+*.pem
+*.jks
+*.keystore
+# Separate nested git checkouts
+src/
+# Local editor/OS/gradle clutter
+.DS_Store
+*.log
+.gradle/
+**/build/

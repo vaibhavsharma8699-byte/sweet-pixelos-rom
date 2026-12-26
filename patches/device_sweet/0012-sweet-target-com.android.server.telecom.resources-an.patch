@@ -1,0 +1,87 @@
+From 3137e0770fa617138dcfa9563386b766d5fac87d Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Wed, 23 Dec 2026 01:44:25 +0530
+Subject: [PATCH 12/13] sweet: target com.android.server.telecom.resources and
+ add SweetPhoneOverlay
+
+Change-Id: Ic794937531d61f8aa19f944c36f8b8c2b9984005
+---
+ device.mk                                            |  1 +
+ rro_overlays/SweetPhoneOverlay/Android.bp            |  6 ++++++
+ rro_overlays/SweetPhoneOverlay/AndroidManifest.xml   | 11 +++++++++++
+ rro_overlays/SweetPhoneOverlay/res/values/config.xml |  4 ++++
+ rro_overlays/SweetTelecomOverlay/AndroidManifest.xml |  4 ++--
+ 5 files changed, 24 insertions(+), 2 deletions(-)
+ create mode 100644 rro_overlays/SweetPhoneOverlay/Android.bp
+ create mode 100644 rro_overlays/SweetPhoneOverlay/AndroidManifest.xml
+ create mode 100644 rro_overlays/SweetPhoneOverlay/res/values/config.xml
+
+diff --git a/device.mk b/device.mk
+index a912487..e638e55 100644
+--- a/device.mk
++++ b/device.mk
+@@ -86,6 +86,7 @@ DEVICE_PACKAGE_OVERLAYS += \
+ PRODUCT_PACKAGES += \
+     SweetinproSettingsProvider \
+     SweetinproWifiOverlay \
++    SweetPhoneOverlay \
+     SweetTelecomOverlay \
+     SweetWifiOverlay
+ 
+diff --git a/rro_overlays/SweetPhoneOverlay/Android.bp b/rro_overlays/SweetPhoneOverlay/Android.bp
+new file mode 100644
+index 0000000..b01f540
+--- /dev/null
++++ b/rro_overlays/SweetPhoneOverlay/Android.bp
+@@ -0,0 +1,6 @@
++// SPDX-License-Identifier: Apache-2.0
++
++runtime_resource_overlay {
++    name: "SweetPhoneOverlay",
++    product_specific: true,
++}
+diff --git a/rro_overlays/SweetPhoneOverlay/AndroidManifest.xml b/rro_overlays/SweetPhoneOverlay/AndroidManifest.xml
+new file mode 100644
+index 0000000..aea754e
+--- /dev/null
++++ b/rro_overlays/SweetPhoneOverlay/AndroidManifest.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.android.phone.overlay.sweet"
++    android:versionCode="1"
++    android:versionName="1.0">
++    <application android:hasCode="false" />
++    <overlay
++        android:targetPackage="com.android.phone"
++        android:isStatic="true"
++        android:priority="10" />
++</manifest>
+diff --git a/rro_overlays/SweetPhoneOverlay/res/values/config.xml b/rro_overlays/SweetPhoneOverlay/res/values/config.xml
+new file mode 100644
+index 0000000..9ebed35
+--- /dev/null
++++ b/rro_overlays/SweetPhoneOverlay/res/values/config.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="dialer_default_class" translatable="false">com.bookverse.contacts.MainActivity</string>
++</resources>
+diff --git a/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml b/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
+index 0c7bb32..7022a02 100644
+--- a/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
++++ b/rro_overlays/SweetTelecomOverlay/AndroidManifest.xml
+@@ -1,11 +1,11 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="com.android.server.telecom.overlay.sweet"
++    package="com.android.server.telecom.resources.overlay.sweet"
+     android:versionCode="1"
+     android:versionName="1.0">
+     <application android:hasCode="false" />
+     <overlay
+-        android:targetPackage="com.android.server.telecom"
++        android:targetPackage="com.android.server.telecom.resources"
+         android:targetName="TelecomLibCustomization"
+         android:isStatic="true"
+         android:priority="10" />

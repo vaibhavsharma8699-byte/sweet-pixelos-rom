@@ -1,0 +1,109 @@
+From e30b964070f49995c3d8933b8fc5750ab8e3b6e1 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 22:50:57 +0530
+Subject: [PATCH 3/9] Phase 6 complete
+
+Change-Id: Ib80f85529f308a45f966570304e7b1bc4860a042
+---
+ .../thermal/PerformanceTierManager.java       | 30 +++++++++++++++++--
+ .../settings/thermal/ThermalService.java      |  5 ++--
+ 2 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+index 9b8501b..8efdd02 100644
+--- a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
++++ b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+@@ -39,6 +39,8 @@ public final class PerformanceTierManager {
+     public static final String SECURE_PERF_TIER = "onespot_perf_tier";
+     public static final String GLOBAL_PERF_PROFILE = "onespot_perf_profile";
+     public static final String SECURE_BYPASS_CHARGING = "onespot_bypass_charging";
++    public static final String GLOBAL_SKIAGL_PACKAGES = "onespot_skiagl_packages";
++    public static final String DEFAULT_SKIAGL_PACKAGES = "com.instagram.android";
+     public static final String ACTION_PERF_TIER_CHANGED =
+             "com.onespot.action.PERFORMANCE_TIER_CHANGED";
+     public static final String EXTRA_PERF_TIER = "tier";
+@@ -104,6 +106,21 @@ public final class PerformanceTierManager {
+             Settings.Secure.putString(cr, SECURE_PERF_TIER, TIER_PERFORMANCE);
+             Settings.Global.putString(cr, GLOBAL_PERF_PROFILE, TIER_PERFORMANCE);
+         }
++        if (Settings.Global.getString(cr, GLOBAL_SKIAGL_PACKAGES) == null) {
++            Settings.Global.putString(cr, GLOBAL_SKIAGL_PACKAGES, DEFAULT_SKIAGL_PACKAGES);
++        }
++    }
++
++    public static boolean isSkiaGlFallbackPackage(Context context, String packageName) {
++        if (packageName == null || packageName.isEmpty()) return false;
++        String raw = Settings.Global.getString(context.getContentResolver(), GLOBAL_SKIAGL_PACKAGES);
++        if (raw == null) raw = DEFAULT_SKIAGL_PACKAGES;
++        for (String item : raw.split(",")) {
++            if (packageName.equals(item.trim())) {
++                return true;
++            }
++        }
++        return false;
+     }
+ 
+     public static void setCurrentTier(Context context, String rawTier) {
+@@ -138,11 +155,17 @@ public final class PerformanceTierManager {
+         Settings.Secure.putInt(context.getContentResolver(), SECURE_BYPASS_CHARGING, enabled ? 1 : 0);
+     }
+ 
++    public static void applyTier(
++            Context context, String rawTier, boolean screenOn, int perAppThermalState) {
++        applyTier(context, rawTier, screenOn, perAppThermalState, false);
++    }
++
+     /**
+      * Applies PowerHAL modes and Xiaomi sconfig for the active screen state and per-app override.
+      */
+     public static void applyTier(
+-            Context context, String rawTier, boolean screenOn, int perAppThermalState) {
++            Context context, String rawTier, boolean screenOn, int perAppThermalState,
++            boolean skiaGlBoost) {
+         String tier = normalizeTier(rawTier);
+         if (!screenOn) {
+             setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
+@@ -156,6 +179,7 @@ public final class PerformanceTierManager {
+         // Let explicit per-app gaming/benchmark rules elevate when in default/balanced/performance.
+         boolean appRequestsGaming = perAppThermalState == ThermalUtils.STATE_GAMING
+                 || perAppThermalState == ThermalUtils.STATE_BENCHMARK;
++        boolean boostGpu = appRequestsGaming || skiaGlBoost;
+ 
+         switch (tier) {
+             case TIER_POWERSAVE:
+@@ -169,7 +193,7 @@ public final class PerformanceTierManager {
+             case TIER_BALANCED:
+                 setPowerHalMode(MODE_LOW_POWER, false);
+                 setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
+-                setPowerHalMode(MODE_EXPENSIVE_RENDERING, appRequestsGaming);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, boostGpu);
+                 setPowerHalMode(MODE_GAME, perAppThermalState == ThermalUtils.STATE_GAMING);
+                 if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
+                     FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_DEFAULT);
+@@ -179,7 +203,7 @@ public final class PerformanceTierManager {
+             case TIER_PERFORMANCE:
+                 setPowerHalMode(MODE_LOW_POWER, false);
+                 setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
+-                setPowerHalMode(MODE_EXPENSIVE_RENDERING, appRequestsGaming);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, boostGpu);
+                 setPowerHalMode(MODE_GAME, perAppThermalState == ThermalUtils.STATE_GAMING);
+                 if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
+                     FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_PERFORMANCE);
+diff --git a/parts/src/org/lineageos/settings/thermal/ThermalService.java b/parts/src/org/lineageos/settings/thermal/ThermalService.java
+index c01b356..d77ccc7 100644
+--- a/parts/src/org/lineageos/settings/thermal/ThermalService.java
++++ b/parts/src/org/lineageos/settings/thermal/ThermalService.java
+@@ -130,10 +130,11 @@ public class ThermalService extends Service {
+         if (mScreenOn) {
+             mThermalUtils.setThermalProfile(mCurrentApp);
+             int appState = mThermalUtils.getStateForPackage(mCurrentApp);
+-            PerformanceTierManager.applyTier(this, activeTier, true, appState);
++            boolean skiaGlBoost = PerformanceTierManager.isSkiaGlFallbackPackage(this, mCurrentApp);
++            PerformanceTierManager.applyTier(this, activeTier, true, appState, skiaGlBoost);
+         } else {
+             mThermalUtils.setDefaultThermalProfile();
+-            PerformanceTierManager.applyTier(this, activeTier, false, ThermalUtils.STATE_DEFAULT);
++            PerformanceTierManager.applyTier(this, activeTier, false, ThermalUtils.STATE_DEFAULT, false);
+         }
+     }
+ 

@@ -1,0 +1,696 @@
+From e1609de953bf82f2352dc04c90c293ba94c8c3ce Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Mon, 21 Dec 2026 20:57:34 +0530
+Subject: [PATCH 2/9] Phase 5 complete
+
+Change-Id: Id81bd4802288ed0a33022a366521395ff9648fa4
+---
+ parts/AndroidManifest.xml                     |  25 ++
+ parts/res/layout/thermal_layout.xml           |  90 ++++++-
+ parts/res/values/arrays.xml                   |   8 +
+ parts/res/values/strings.xml                  |  13 +
+ .../settings/BootCompletedReceiver.java       |   2 +
+ .../thermal/BypassChargingTileService.java    |  39 +++
+ .../thermal/PerformanceTierManager.java       | 222 ++++++++++++++++++
+ .../thermal/PerformanceTileService.java       |  42 ++++
+ .../settings/thermal/ThermalService.java      |  46 +++-
+ .../thermal/ThermalSettingsFragment.java      |  34 +++
+ 10 files changed, 514 insertions(+), 7 deletions(-)
+ create mode 100644 parts/src/org/lineageos/settings/thermal/BypassChargingTileService.java
+ create mode 100644 parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+ create mode 100644 parts/src/org/lineageos/settings/thermal/PerformanceTileService.java
+
+diff --git a/parts/AndroidManifest.xml b/parts/AndroidManifest.xml
+index 0922d26..1eff547 100644
+--- a/parts/AndroidManifest.xml
++++ b/parts/AndroidManifest.xml
+@@ -22,6 +22,7 @@
+     <uses-permission android:name="android.permission.DEVICE_POWER" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.WAKE_LOCK" />
++    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+ 
+     <protected-broadcast android:name="com.android.systemui.doze.pulse" />
+ 
+@@ -79,5 +80,29 @@
+             android:permission="ThermalService">
+         </service>
+ 
++        <service
++            android:name=".thermal.PerformanceTileService"
++            android:directBootAware="true"
++            android:exported="true"
++            android:icon="@drawable/ic_thermal_benchmark"
++            android:label="@string/perf_tile_label"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++
++        <service
++            android:name=".thermal.BypassChargingTileService"
++            android:directBootAware="true"
++            android:exported="true"
++            android:icon="@drawable/ic_thermal_settings"
++            android:label="@string/bypass_charging_title"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++
+     </application>
+ </manifest>
+diff --git a/parts/res/layout/thermal_layout.xml b/parts/res/layout/thermal_layout.xml
+index da14ff2..675b43b 100644
+--- a/parts/res/layout/thermal_layout.xml
++++ b/parts/res/layout/thermal_layout.xml
+@@ -14,9 +14,87 @@
+      See the License for the specific language governing permissions and
+      limitations under the License.
+ -->
+-<androidx.recyclerview.widget.RecyclerView
+-     xmlns:android="http://schemas.android.com/apk/res/android"
+-     android:id="@+id/thermal_rv_view"
+-     android:layout_width="match_parent"
+-     android:layout_height="wrap_content"
+-     android:scrollbars="vertical" />
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="vertical">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:paddingStart="?android:attr/listPreferredItemPaddingStart"
++        android:paddingEnd="?android:attr/listPreferredItemPaddingEnd"
++        android:paddingTop="12dp"
++        android:paddingBottom="12dp">
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center_vertical"
++            android:minHeight="48dp"
++            android:orientation="horizontal">
++
++            <TextView
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:text="@string/perf_profile_title"
++                android:textAppearance="?android:attr/textAppearanceListItem"
++                android:textColor="?android:attr/textColorPrimary" />
++
++            <Spinner
++                android:id="@+id/perf_tier_spinner"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:entries="@array/perf_tier_entries" />
++        </LinearLayout>
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center_vertical"
++            android:minHeight="56dp"
++            android:orientation="horizontal"
++            android:paddingTop="4dp">
++
++            <LinearLayout
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:orientation="vertical">
++
++                <TextView
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:text="@string/bypass_charging_title"
++                    android:textAppearance="?android:attr/textAppearanceListItem"
++                    android:textColor="?android:attr/textColorPrimary" />
++
++                <TextView
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:text="@string/bypass_charging_summary"
++                    android:textAppearance="?android:attr/textAppearanceSmall"
++                    android:textColor="?android:attr/textColorSecondary" />
++            </LinearLayout>
++
++            <Switch
++                android:id="@+id/bypass_charging_switch"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content" />
++        </LinearLayout>
++    </LinearLayout>
++
++    <View
++        android:layout_width="match_parent"
++        android:layout_height="1dp"
++        android:background="?android:attr/listDivider" />
++
++    <androidx.recyclerview.widget.RecyclerView
++        android:id="@+id/thermal_rv_view"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1"
++        android:scrollbars="vertical" />
++</LinearLayout>
+diff --git a/parts/res/values/arrays.xml b/parts/res/values/arrays.xml
+index cca941a..8b1d84b 100644
+--- a/parts/res/values/arrays.xml
++++ b/parts/res/values/arrays.xml
+@@ -25,4 +25,12 @@
+         <item>1</item>
+         <item>2</item>
+     </string-array>
++
++    <string-array name="perf_tier_entries">
++        <item>@string/perf_tier_powersave</item>
++        <item>@string/perf_tier_balanced</item>
++        <item>@string/perf_tier_performance</item>
++        <item>@string/perf_tier_ultra</item>
++        <item>@string/perf_tier_max</item>
++    </string-array>
+ </resources>
+diff --git a/parts/res/values/strings.xml b/parts/res/values/strings.xml
+index 4909f69..487988e 100644
+--- a/parts/res/values/strings.xml
++++ b/parts/res/values/strings.xml
+@@ -30,4 +30,17 @@
+     <string name="thermal_navigation">Navigation</string>
+     <string name="thermal_streaming">Streaming</string>
+     <string name="thermal_video">Video</string>
++
++    <!-- 5-Tier Performance Engine & Bypass Charging -->
++    <string name="perf_profile_title">Performance profile</string>
++    <string name="perf_tile_label">Performance</string>
++    <string name="perf_tier_powersave">Powersave</string>
++    <string name="perf_tier_balanced">Balanced</string>
++    <string name="perf_tier_performance">Performance (Default)</string>
++    <string name="perf_tier_ultra">Ultra (Gaming)</string>
++    <string name="perf_tier_max">Max (Uncapped)</string>
++    <string name="bypass_charging_title">Bypass charging</string>
++    <string name="bypass_charging_summary">Power device from USB without charging battery above 10%</string>
++    <string name="bypass_charging_on">Active</string>
++    <string name="bypass_charging_off">Off</string>
+ </resources>
+diff --git a/parts/src/org/lineageos/settings/BootCompletedReceiver.java b/parts/src/org/lineageos/settings/BootCompletedReceiver.java
+index b45dc85..e07b4e0 100644
+--- a/parts/src/org/lineageos/settings/BootCompletedReceiver.java
++++ b/parts/src/org/lineageos/settings/BootCompletedReceiver.java
+@@ -22,6 +22,7 @@ import android.content.Context;
+ import android.content.Intent;
+ import android.util.Log;
+ import org.lineageos.settings.doze.DozeUtils;
++import org.lineageos.settings.thermal.PerformanceTierManager;
+ import org.lineageos.settings.thermal.ThermalUtils;
+ 
+ public class BootCompletedReceiver extends BroadcastReceiver {
+@@ -37,6 +38,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
+ 
+         Log.i(TAG, "Boot completed, starting services");
+         DozeUtils.onBootCompleted(context);
++        PerformanceTierManager.ensureDefaultTierSeeded(context);
+         ThermalUtils.startService(context);
+     }
+ }
+diff --git a/parts/src/org/lineageos/settings/thermal/BypassChargingTileService.java b/parts/src/org/lineageos/settings/thermal/BypassChargingTileService.java
+new file mode 100644
+index 0000000..907c5ae
+--- /dev/null
++++ b/parts/src/org/lineageos/settings/thermal/BypassChargingTileService.java
+@@ -0,0 +1,39 @@
++/*
++ * Copyright (C) 2026 OneSpot OS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.settings.thermal;
++
++import android.service.quicksettings.Tile;
++import android.service.quicksettings.TileService;
++
++import org.lineageos.settings.R;
++
++public class BypassChargingTileService extends TileService {
++
++    @Override
++    public void onStartListening() {
++        super.onStartListening();
++        updateTile();
++    }
++
++    @Override
++    public void onClick() {
++        super.onClick();
++        boolean next = !PerformanceTierManager.isBypassChargingEnabled(this);
++        PerformanceTierManager.setBypassChargingEnabled(this, next);
++        updateTile();
++    }
++
++    private void updateTile() {
++        Tile tile = getQsTile();
++        if (tile == null) return;
++        boolean enabled = PerformanceTierManager.isBypassChargingEnabled(this);
++        tile.setLabel(getString(R.string.bypass_charging_title));
++        tile.setSubtitle(enabled ? getString(R.string.bypass_charging_on)
++                : getString(R.string.bypass_charging_off));
++        tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
++        tile.updateTile();
++    }
++}
+diff --git a/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+new file mode 100644
+index 0000000..9b8501b
+--- /dev/null
++++ b/parts/src/org/lineageos/settings/thermal/PerformanceTierManager.java
+@@ -0,0 +1,222 @@
++/*
++ * Copyright (C) 2026 OneSpot OS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.settings.thermal;
++
++import android.content.ContentResolver;
++import android.content.Context;
++import android.content.Intent;
++import android.os.IPowerManager;
++import android.os.PowerManager;
++import android.os.PowerManagerInternal;
++import android.os.RemoteException;
++import android.os.ServiceManager;
++import android.os.UserHandle;
++import android.provider.Settings;
++import android.util.Log;
++
++import org.lineageos.settings.utils.FileUtils;
++
++/**
++ * Coordinates the 5 OneSpot OS performance tiers (Powersave, Balanced, Performance,
++ * Ultra, Max) and Bypass Charging safely across PowerHAL, Xiaomi thermal sconfig,
++ * Settings.Secure, Quick Settings tiles, and OneSpot broadcasts.
++ *
++ * Screen-off idle / deep Doze policy: elevated performance hints are disabled on
++ * screen-off and restored only while interactive.
++ */
++public final class PerformanceTierManager {
++    private static final String TAG = "OneSpotPerfTier";
++
++    public static final String TIER_POWERSAVE = "powersave";
++    public static final String TIER_BALANCED = "balanced";
++    public static final String TIER_PERFORMANCE = "performance";
++    public static final String TIER_ULTRA = "ultra";
++    public static final String TIER_MAX = "max";
++
++    public static final String SECURE_PERF_TIER = "onespot_perf_tier";
++    public static final String GLOBAL_PERF_PROFILE = "onespot_perf_profile";
++    public static final String SECURE_BYPASS_CHARGING = "onespot_bypass_charging";
++    public static final String ACTION_PERF_TIER_CHANGED =
++            "com.onespot.action.PERFORMANCE_TIER_CHANGED";
++    public static final String EXTRA_PERF_TIER = "tier";
++
++    private static final String THERMAL_SCONFIG = "/sys/class/thermal/thermal_message/sconfig";
++    private static final String SCONFIG_DEFAULT = "0";
++    private static final String SCONFIG_PERFORMANCE = "10";
++    private static final String SCONFIG_GAMING = "13";
++
++    private static final int MODE_LOW_POWER = PowerManagerInternal.MODE_LOW_POWER;
++    private static final int MODE_FIXED_PERFORMANCE = PowerManagerInternal.MODE_FIXED_PERFORMANCE;
++    private static final int MODE_EXPENSIVE_RENDERING =
++            PowerManagerInternal.MODE_EXPENSIVE_RENDERING;
++    private static final int MODE_GAME = 15; // android.hardware.power.Mode.GAME
++
++    private PerformanceTierManager() {}
++
++    public static String[] getTierKeys() {
++        return new String[] {
++            TIER_POWERSAVE, TIER_BALANCED, TIER_PERFORMANCE, TIER_ULTRA, TIER_MAX
++        };
++    }
++
++    public static String normalizeTier(String raw) {
++        if (raw == null) return TIER_PERFORMANCE;
++        switch (raw.trim().toLowerCase()) {
++            case TIER_POWERSAVE:
++                return TIER_POWERSAVE;
++            case TIER_BALANCED:
++                return TIER_BALANCED;
++            case TIER_ULTRA:
++                return TIER_ULTRA;
++            case TIER_MAX:
++                return TIER_MAX;
++            case TIER_PERFORMANCE:
++            default:
++                return TIER_PERFORMANCE;
++        }
++    }
++
++    public static int indexForTier(String tier) {
++        String norm = normalizeTier(tier);
++        String[] keys = getTierKeys();
++        for (int i = 0; i < keys.length; i++) {
++            if (keys[i].equals(norm)) return i;
++        }
++        return 2; // performance
++    }
++
++    public static String getCurrentTier(Context context) {
++        ContentResolver cr = context.getContentResolver();
++        String tier = Settings.Secure.getString(cr, SECURE_PERF_TIER);
++        if (tier == null || tier.isEmpty()) {
++            tier = Settings.Global.getString(cr, GLOBAL_PERF_PROFILE);
++        }
++        return normalizeTier(tier);
++    }
++
++    public static void ensureDefaultTierSeeded(Context context) {
++        ContentResolver cr = context.getContentResolver();
++        String existing = Settings.Secure.getString(cr, SECURE_PERF_TIER);
++        if (existing == null || existing.isEmpty()) {
++            Settings.Secure.putString(cr, SECURE_PERF_TIER, TIER_PERFORMANCE);
++            Settings.Global.putString(cr, GLOBAL_PERF_PROFILE, TIER_PERFORMANCE);
++        }
++    }
++
++    public static void setCurrentTier(Context context, String rawTier) {
++        String tier = normalizeTier(rawTier);
++        ContentResolver cr = context.getContentResolver();
++        Settings.Secure.putString(cr, SECURE_PERF_TIER, tier);
++        Settings.Global.putString(cr, GLOBAL_PERF_PROFILE, tier);
++
++        PowerManager pm = context.getSystemService(PowerManager.class);
++        boolean interactive = pm == null || pm.isInteractive();
++        applyTier(context, tier, interactive, ThermalUtils.STATE_DEFAULT);
++
++        Intent intent = new Intent(ACTION_PERF_TIER_CHANGED);
++        intent.putExtra(EXTRA_PERF_TIER, tier);
++        intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
++        context.sendBroadcastAsUser(intent, UserHandle.ALL);
++    }
++
++    public static String cycleNextTier(Context context) {
++        String[] keys = getTierKeys();
++        int nextIdx = (indexForTier(getCurrentTier(context)) + 1) % keys.length;
++        String next = keys[nextIdx];
++        setCurrentTier(context, next);
++        return next;
++    }
++
++    public static boolean isBypassChargingEnabled(Context context) {
++        return Settings.Secure.getInt(context.getContentResolver(), SECURE_BYPASS_CHARGING, 0) != 0;
++    }
++
++    public static void setBypassChargingEnabled(Context context, boolean enabled) {
++        Settings.Secure.putInt(context.getContentResolver(), SECURE_BYPASS_CHARGING, enabled ? 1 : 0);
++    }
++
++    /**
++     * Applies PowerHAL modes and Xiaomi sconfig for the active screen state and per-app override.
++     */
++    public static void applyTier(
++            Context context, String rawTier, boolean screenOn, int perAppThermalState) {
++        String tier = normalizeTier(rawTier);
++        if (!screenOn) {
++            setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
++            setPowerHalMode(MODE_EXPENSIVE_RENDERING, false);
++            setPowerHalMode(MODE_GAME, false);
++            setPowerHalMode(MODE_LOW_POWER, TIER_POWERSAVE.equals(tier));
++            FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_DEFAULT);
++            return;
++        }
++
++        // Let explicit per-app gaming/benchmark rules elevate when in default/balanced/performance.
++        boolean appRequestsGaming = perAppThermalState == ThermalUtils.STATE_GAMING
++                || perAppThermalState == ThermalUtils.STATE_BENCHMARK;
++
++        switch (tier) {
++            case TIER_POWERSAVE:
++                setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, false);
++                setPowerHalMode(MODE_GAME, false);
++                setPowerHalMode(MODE_LOW_POWER, true);
++                FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_DEFAULT);
++                break;
++
++            case TIER_BALANCED:
++                setPowerHalMode(MODE_LOW_POWER, false);
++                setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, appRequestsGaming);
++                setPowerHalMode(MODE_GAME, perAppThermalState == ThermalUtils.STATE_GAMING);
++                if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
++                    FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_DEFAULT);
++                }
++                break;
++
++            case TIER_PERFORMANCE:
++                setPowerHalMode(MODE_LOW_POWER, false);
++                setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, appRequestsGaming);
++                setPowerHalMode(MODE_GAME, perAppThermalState == ThermalUtils.STATE_GAMING);
++                if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
++                    FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_PERFORMANCE);
++                }
++                break;
++
++            case TIER_ULTRA:
++                setPowerHalMode(MODE_LOW_POWER, false);
++                setPowerHalMode(MODE_FIXED_PERFORMANCE, false);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, true);
++                setPowerHalMode(MODE_GAME, true);
++                if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
++                    FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_GAMING);
++                }
++                break;
++
++            case TIER_MAX:
++                setPowerHalMode(MODE_LOW_POWER, false);
++                setPowerHalMode(MODE_EXPENSIVE_RENDERING, true);
++                setPowerHalMode(MODE_GAME, true);
++                setPowerHalMode(MODE_FIXED_PERFORMANCE, true);
++                if (perAppThermalState == ThermalUtils.STATE_DEFAULT) {
++                    FileUtils.writeLine(THERMAL_SCONFIG, SCONFIG_PERFORMANCE);
++                }
++                break;
++        }
++    }
++
++    private static void setPowerHalMode(int mode, boolean enabled) {
++        try {
++            IPowerManager pm = IPowerManager.Stub.asInterface(
++                    ServiceManager.getService(Context.POWER_SERVICE));
++            if (pm != null) {
++                pm.setPowerMode(mode, enabled);
++            }
++        } catch (RemoteException | SecurityException e) {
++            Log.w(TAG, "setPowerMode(" + mode + ", " + enabled + ") failed", e);
++        }
++    }
++}
+diff --git a/parts/src/org/lineageos/settings/thermal/PerformanceTileService.java b/parts/src/org/lineageos/settings/thermal/PerformanceTileService.java
+new file mode 100644
+index 0000000..d0ad1b9
+--- /dev/null
++++ b/parts/src/org/lineageos/settings/thermal/PerformanceTileService.java
+@@ -0,0 +1,42 @@
++/*
++ * Copyright (C) 2026 OneSpot OS
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.settings.thermal;
++
++import android.service.quicksettings.Tile;
++import android.service.quicksettings.TileService;
++
++import org.lineageos.settings.R;
++
++public class PerformanceTileService extends TileService {
++
++    @Override
++    public void onStartListening() {
++        super.onStartListening();
++        updateTile();
++    }
++
++    @Override
++    public void onClick() {
++        super.onClick();
++        PerformanceTierManager.cycleNextTier(this);
++        updateTile();
++    }
++
++    private void updateTile() {
++        Tile tile = getQsTile();
++        if (tile == null) return;
++        String tier = PerformanceTierManager.getCurrentTier(this);
++        String[] labels = getResources().getStringArray(R.array.perf_tier_entries);
++        int idx = PerformanceTierManager.indexForTier(tier);
++        String label = (idx >= 0 && idx < labels.length) ? labels[idx] : tier;
++
++        tile.setLabel(getString(R.string.perf_tile_label));
++        tile.setSubtitle(label);
++        tile.setState(PerformanceTierManager.TIER_POWERSAVE.equals(tier)
++                ? Tile.STATE_INACTIVE : Tile.STATE_ACTIVE);
++        tile.updateTile();
++    }
++}
+diff --git a/parts/src/org/lineageos/settings/thermal/ThermalService.java b/parts/src/org/lineageos/settings/thermal/ThermalService.java
+index ea7f881..c01b356 100644
+--- a/parts/src/org/lineageos/settings/thermal/ThermalService.java
++++ b/parts/src/org/lineageos/settings/thermal/ThermalService.java
+@@ -24,8 +24,12 @@ import android.content.ComponentName;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.IntentFilter;
++import android.database.ContentObserver;
++import android.os.Handler;
+ import android.os.IBinder;
++import android.os.Looper;
+ import android.os.RemoteException;
++import android.provider.Settings;
+ import android.util.Log;
+ 
+ public class ThermalService extends Service {
+@@ -35,10 +39,18 @@ public class ThermalService extends Service {
+     private boolean mScreenOn = true;
+     private String mCurrentApp = "";
+     private ThermalUtils mThermalUtils;
++    private final ContentObserver mPerfTierObserver =
++            new ContentObserver(new Handler(Looper.getMainLooper())) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    setThermalProfile();
++                }
++            };
+ 
+     private BroadcastReceiver mIntentReceiver = new BroadcastReceiver() {
+         @Override
+         public void onReceive(Context context, Intent intent) {
++            if (intent == null || intent.getAction() == null) return;
+             switch (intent.getAction()) {
+                 case Intent.ACTION_SCREEN_OFF:
+                     mScreenOn = false;
+@@ -48,6 +60,15 @@ public class ThermalService extends Service {
+                     mScreenOn = true;
+                     setThermalProfile();
+                     break;
++                case PerformanceTierManager.ACTION_PERF_TIER_CHANGED:
++                    String tier = intent.getStringExtra(PerformanceTierManager.EXTRA_PERF_TIER);
++                    if (tier != null && !tier.isEmpty()) {
++                        Settings.Secure.putString(getContentResolver(),
++                                PerformanceTierManager.SECURE_PERF_TIER,
++                                PerformanceTierManager.normalizeTier(tier));
++                    }
++                    setThermalProfile();
++                    break;
+             }
+         }
+     };
+@@ -62,10 +83,25 @@ public class ThermalService extends Service {
+             // Do nothing
+         }
+         mThermalUtils = new ThermalUtils(this);
++        PerformanceTierManager.ensureDefaultTierSeeded(this);
+         registerReceiver();
++        setThermalProfile();
+         super.onCreate();
+     }
+ 
++    @Override
++    public void onDestroy() {
++        super.onDestroy();
++        try {
++            getContentResolver().unregisterContentObserver(mPerfTierObserver);
++        } catch (Exception ignored) {
++        }
++        try {
++            unregisterReceiver(mIntentReceiver);
++        } catch (Exception ignored) {
++        }
++    }
++
+     @Override
+     public int onStartCommand(Intent intent, int flags, int startId) {
+         if (DEBUG)
+@@ -82,14 +118,22 @@ public class ThermalService extends Service {
+         IntentFilter filter = new IntentFilter();
+         filter.addAction(Intent.ACTION_SCREEN_OFF);
+         filter.addAction(Intent.ACTION_SCREEN_ON);
+-        this.registerReceiver(mIntentReceiver, filter);
++        filter.addAction(PerformanceTierManager.ACTION_PERF_TIER_CHANGED);
++        this.registerReceiver(mIntentReceiver, filter, Context.RECEIVER_EXPORTED);
++        getContentResolver().registerContentObserver(
++                Settings.Secure.getUriFor(PerformanceTierManager.SECURE_PERF_TIER),
++                false, mPerfTierObserver);
+     }
+ 
+     private void setThermalProfile() {
++        String activeTier = PerformanceTierManager.getCurrentTier(this);
+         if (mScreenOn) {
+             mThermalUtils.setThermalProfile(mCurrentApp);
++            int appState = mThermalUtils.getStateForPackage(mCurrentApp);
++            PerformanceTierManager.applyTier(this, activeTier, true, appState);
+         } else {
+             mThermalUtils.setDefaultThermalProfile();
++            PerformanceTierManager.applyTier(this, activeTier, false, ThermalUtils.STATE_DEFAULT);
+         }
+     }
+ 
+diff --git a/parts/src/org/lineageos/settings/thermal/ThermalSettingsFragment.java b/parts/src/org/lineageos/settings/thermal/ThermalSettingsFragment.java
+index 263a157..b103e21 100644
+--- a/parts/src/org/lineageos/settings/thermal/ThermalSettingsFragment.java
++++ b/parts/src/org/lineageos/settings/thermal/ThermalSettingsFragment.java
+@@ -32,6 +32,7 @@ import android.widget.BaseAdapter;
+ import android.widget.ImageView;
+ import android.widget.SectionIndexer;
+ import android.widget.Spinner;
++import android.widget.Switch;
+ import android.widget.TextView;
+ import androidx.annotation.NonNull;
+ import androidx.recyclerview.widget.LinearLayoutManager;
+@@ -87,6 +88,39 @@ public class ThermalSettingsFragment
+         mAppsRecyclerView = view.findViewById(R.id.thermal_rv_view);
+         mAppsRecyclerView.setLayoutManager(new LinearLayoutManager(getActivity()));
+         mAppsRecyclerView.setAdapter(mAllPackagesAdapter);
++
++        Spinner perfSpinner = view.findViewById(R.id.perf_tier_spinner);
++        if (perfSpinner != null) {
++            final Context ctx = getActivity();
++            final int initialIndex = PerformanceTierManager.indexForTier(
++                    PerformanceTierManager.getCurrentTier(ctx));
++            perfSpinner.setSelection(initialIndex, false);
++            perfSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
++                private int mLastSelected = initialIndex;
++
++                @Override
++                public void onItemSelected(
++                        AdapterView<?> parent, View selectedView, int pos, long id) {
++                    if (pos == mLastSelected) return;
++                    mLastSelected = pos;
++                    String[] keys = PerformanceTierManager.getTierKeys();
++                    if (pos >= 0 && pos < keys.length) {
++                        PerformanceTierManager.setCurrentTier(ctx, keys[pos]);
++                    }
++                }
++
++                @Override
++                public void onNothingSelected(AdapterView<?> parent) {}
++            });
++        }
++
++        Switch bypassSwitch = view.findViewById(R.id.bypass_charging_switch);
++        if (bypassSwitch != null) {
++            final Context ctx = getActivity();
++            bypassSwitch.setChecked(PerformanceTierManager.isBypassChargingEnabled(ctx));
++            bypassSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
++                    PerformanceTierManager.setBypassChargingEnabled(ctx, isChecked));
++        }
+     }
+ 
+     @Override

@@ -1,0 +1,87 @@
+From 4c3f14e948a5ba9a91724eabecd24a14405925a3 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 18:29:22 +0530
+Subject: [PATCH 10/13] Fix Bug 2: S23-style motion tokens, uclamp powerhint,
+ and static OneSpot scrim
+
+Change-Id: Ic85be5004a2b2247041efa906b12fcf24d777767
+---
+ configs/power/powerhint.json                     | 16 ++++++++--------
+ .../base/core/res/res/values/config.xml          |  2 +-
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/configs/power/powerhint.json b/configs/power/powerhint.json
+index e1a4216..6dc07c5 100644
+--- a/configs/power/powerhint.json
++++ b/configs/power/powerhint.json
+@@ -161,8 +161,8 @@
+       ]
+     },
+     {
+-      "Name": "TopAppBoost",
+-      "Path": "/dev/stune/top-app/schedtune.boost",
++      "Name": "UClampTopAppMin",
++      "Path": "/dev/cpuctl/top-app/cpu.uclamp.min",
+       "Values": [
+         "40",
+         "35",
+@@ -250,8 +250,8 @@
+     },
+     {
+       "PowerHint": "INTERACTION",
+-      "Node": "TopAppBoost",
+-      "Duration": 0,
++      "Node": "UClampTopAppMin",
++      "Duration": 250,
+       "Value": "15"
+     },
+     {
+@@ -286,7 +286,7 @@
+     },
+     {
+       "PowerHint": "LAUNCH",
+-      "Node": "TopAppBoost",
++      "Node": "UClampTopAppMin",
+       "Duration": 5000,
+       "Value": "35"
+     },
+@@ -418,7 +418,7 @@
+     },
+     {
+       "PowerHint": "LOW_POWER",
+-      "Node": "TopAppBoost",
++      "Node": "UClampTopAppMin",
+       "Duration": 0,
+       "Value": "0"
+     },
+@@ -436,7 +436,7 @@
+     },
+     {
+       "PowerHint": "GAME",
+-      "Node": "TopAppBoost",
++      "Node": "UClampTopAppMin",
+       "Duration": 0,
+       "Value": "25"
+     },
+@@ -478,7 +478,7 @@
+     },
+     {
+       "PowerHint": "FIXED_PERFORMANCE",
+-      "Node": "TopAppBoost",
++      "Node": "UClampTopAppMin",
+       "Duration": 0,
+       "Value": "40"
+     },
+diff --git a/overlay/frameworks/base/core/res/res/values/config.xml b/overlay/frameworks/base/core/res/res/values/config.xml
+index 6a3f90f..dad7a0c 100644
+--- a/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -298,7 +298,7 @@
+ 
+     <!-- The default refresh rate. sweet manages this using the peak refresh rate setting, so set
+          this value to 0 so it has no effect. -->
+-    <integer name="config_defaultRefreshRate">0</integer>
++    <integer name="config_defaultRefreshRate">120</integer>
+ 
+     <!-- The default intensity level for haptic feedback. See
+          Settings.System.HAPTIC_FEEDBACK_INTENSITY more details on the constant values and

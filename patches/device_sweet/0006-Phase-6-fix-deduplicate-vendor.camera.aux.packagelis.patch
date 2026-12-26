@@ -1,0 +1,22 @@
+From cae0a5e4abad835cede954dbe089cec2728335b1 Mon Sep 17 00:00:00 2001
+From: Vaibhav Sharma <vaibhav@localhost>
+Date: Tue, 22 Dec 2026 00:20:25 +0530
+Subject: [PATCH 06/13] Phase 6 fix: deduplicate vendor.camera.aux.packagelist
+ in system.prop
+
+Change-Id: I6d6c3e2cbe383919af23040e17fc7d328c6fb0de
+---
+ system.prop | 3 ---
+ 1 file changed, 3 deletions(-)
+
+diff --git a/system.prop b/system.prop
+index 9918d6c..5682f97 100644
+--- a/system.prop
++++ b/system.prop
+@@ -3,6 +3,3 @@ ro.hwui.use_vulkan=true
+ debug.hwui.renderer=skiavk
+ debug.renderengine.backend=skiaglthreaded
+ ro.surface_flinger.prime_shader_cache.ultrahdr=1
+-
+-# Camera aux exposure for MIUI Camera + Aperture + GCam
+-vendor.camera.aux.packagelist=com.android.camera,org.lineageos.aperture,org.lineageos.aperture.dev,com.google.android.GoogleCamera,org.codeaurora.snapcam,com.android.MGC
